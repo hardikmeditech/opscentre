@@ -1,55 +1,93 @@
-import { useEffect } from "react";
+import React from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import LoginPage from "@/pages/LoginPage";
+import AppLayout from "@/components/AppLayout";
+import DashboardPage from "@/pages/DashboardPage";
+import ModulePage from "@/pages/ModulePage";
+import StaffPage from "@/pages/StaffPage";
+import AIReportPage from "@/pages/AIReportPage";
+import ActivityLogPage from "@/pages/ActivityLogPage";
+import { Toaster } from "@/components/ui/sonner";
+import { Loader2 } from "lucide-react";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+function Protected({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <Loader2 className="h-7 w-7 text-slate-400 animate-spin" />
     </div>
   );
-};
+  if (!user) return <Navigate to="/login" replace />;
+  return children;
+}
+
+function PublicOnly({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <Loader2 className="h-7 w-7 text-slate-400 animate-spin" />
+    </div>
+  );
+  if (user) return <Navigate to="/" replace />;
+  return children;
+}
+
+function AdminOnly({ children }) {
+  const { user } = useAuth();
+  if (!user) return null;
+  if (user.role !== "admin" && user.role !== "dept_head") {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
 
 function App() {
   return (
-    <div className="App">
+    <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
+          <Route
+            path="/"
+            element={
+              <Protected>
+                <AppLayout><DashboardPage /></AppLayout>
+              </Protected>
+            }
+          />
+          <Route
+            path="/m/:moduleKey"
+            element={
+              <Protected>
+                <AppLayout><ModulePage /></AppLayout>
+              </Protected>
+            }
+          />
+          <Route
+            path="/staff"
+            element={
+              <Protected><AdminOnly><AppLayout><StaffPage /></AppLayout></AdminOnly></Protected>
+            }
+          />
+          <Route
+            path="/ai-report"
+            element={
+              <Protected><AdminOnly><AppLayout><AIReportPage /></AppLayout></AdminOnly></Protected>
+            }
+          />
+          <Route
+            path="/activity"
+            element={
+              <Protected><AdminOnly><AppLayout><ActivityLogPage /></AppLayout></AdminOnly></Protected>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
-    </div>
+      <Toaster position="top-right" richColors />
+    </AuthProvider>
   );
 }
 
