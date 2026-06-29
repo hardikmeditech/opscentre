@@ -58,12 +58,17 @@ export default function AIReportPage() {
   const generate = async () => {
     setGenerating(true);
     try {
-      const { data } = await api.post("/ai/weekly-report");
+      const { data } = await api.post("/ai/weekly-report", null, { timeout: 180000 });
       setCurrent({ ...data, generated_by: "you" });
       toast.success("AI report generated");
       loadHistory();
     } catch (e) {
-      toast.error(e.response?.data?.detail || "Generation failed");
+      const msg = e?.response?.data?.detail || e.message;
+      if (e?.code === "ECONNABORTED" || `${msg}`.includes("502")) {
+        toast.error("Report is taking longer than usual. Please try again or reload — the backend may still complete it.", { duration: 8000 });
+      } else {
+        toast.error(msg || "Generation failed");
+      }
     } finally {
       setGenerating(false);
     }

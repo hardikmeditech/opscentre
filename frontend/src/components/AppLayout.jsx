@@ -155,7 +155,7 @@ export default function AppLayout({ children }) {
                           isActive ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-800/60 hover:text-white"
                         }`
                       }
-                      data-testid={`sidebar-module-${m.key}-link`}
+                      data-testid={`sidebar-link-${m.key}`}
                     >
                       <LucideIcon name={m.icon} className="h-4 w-4" />
                       <span className="truncate">{m.label}</span>
@@ -217,7 +217,10 @@ export default function AppLayout({ children }) {
             >
               <Bell className="h-5 w-5" />
               {alertsCount > 0 && (
-                <span className="absolute top-1 right-1 h-4 min-w-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                <span
+                  className="absolute top-1 right-1 h-4 min-w-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center"
+                  data-testid="alerts-badge"
+                >
                   {alertsCount}
                 </span>
               )}
