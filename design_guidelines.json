@@ -1,0 +1,157 @@
+{
+  "project_name": "HARDIK MEDITECH OPS CONTROL",
+  "domain": "ERP / Operations Management Platform",
+  "theme_and_archetype": {
+    "theme": "Light",
+    "archetype": "Archetype 4 (Swiss & High-Contrast) Adapted for Corporate Enterprise",
+    "vibe": "Professional, trust, precision, control, enterprise-grade, data-dense"
+  },
+  "colors": {
+    "primary": {
+      "DEFAULT": "#0F172A",
+      "foreground": "#FFFFFF",
+      "description": "Deep Navy Blue - conveys trust, authority, and control (Healthcare/Defence)."
+    },
+    "secondary": {
+      "DEFAULT": "#334155",
+      "foreground": "#FFFFFF",
+      "description": "Muted Slate - for secondary actions and subtle headers."
+    },
+    "background": {
+      "DEFAULT": "#F8FAFC",
+      "description": "Light Slate Grey - provides a breathable canvas for dense data."
+    },
+    "surface": {
+      "DEFAULT": "#FFFFFF",
+      "description": "Pure White - for cards, sidebars, and active data tables."
+    },
+    "border": {
+      "DEFAULT": "#E2E8F0",
+      "description": "Subtle light grey for structural grids and borders."
+    },
+    "text": {
+      "heading": "#0F172A",
+      "body": "#334155",
+      "muted": "#64748B"
+    },
+    "status": {
+      "success": { "text": "#047857", "bg": "#D1FAE5", "border": "#10B981" },
+      "warning": { "text": "#B45309", "bg": "#FEF3C7", "border": "#F59E0B" },
+      "danger": { "text": "#B91C1C", "bg": "#FEE2E2", "border": "#EF4444" },
+      "info": { "text": "#1D4ED8", "bg": "#DBEAFE", "border": "#3B82F6" }
+    }
+  },
+  "typography": {
+    "families": {
+      "heading": "'Manrope', sans-serif",
+      "body": "'DM Sans', sans-serif",
+      "mono": "'JetBrains Mono', monospace"
+    },
+    "scales": {
+      "h1": "text-2xl md:text-3xl font-bold tracking-tight text-slate-900",
+      "h2": "text-xl md:text-2xl font-semibold tracking-tight text-slate-900",
+      "h3": "text-lg font-semibold text-slate-800",
+      "h4": "text-base font-medium text-slate-800",
+      "body": "text-sm text-slate-700 leading-relaxed",
+      "small": "text-xs text-slate-500",
+      "overline": "text-xs font-bold uppercase tracking-[0.15em] text-slate-500"
+    }
+  },
+  "layout": {
+    "strategy": "The Control Room Grid",
+    "sidebar": {
+      "width": "w-64",
+      "collapsed_width": "w-16",
+      "background": "bg-slate-900",
+      "text": "text-slate-300",
+      "active_bg": "bg-slate-800",
+      "active_text": "text-white"
+    },
+    "header": {
+      "height": "h-16",
+      "background": "bg-white",
+      "border": "border-b border-slate-200"
+    },
+    "content_area": {
+      "padding": "p-4 md:p-6 lg:p-8",
+      "background": "bg-slate-50"
+    },
+    "spacing": {
+      "gap_dense": "gap-4",
+      "gap_standard": "gap-6",
+      "gap_loose": "gap-8"
+    }
+  },
+  "components": {
+    "cards": {
+      "style": "bg-white border border-slate-200 rounded-lg shadow-sm hover:shadow-md transition-shadow",
+      "padding": "p-4 lg:p-6"
+    },
+    "data_tables": {
+      "wrapper": "bg-white border border-slate-200 rounded-lg overflow-hidden",
+      "header": "bg-slate-50 text-slate-600 text-xs font-semibold uppercase tracking-wider py-3 px-4 border-b border-slate-200",
+      "row": "border-b border-slate-100 hover:bg-slate-50 transition-colors text-sm text-slate-700",
+      "cell": "py-3 px-4"
+    },
+    "kpi_widgets": {
+      "style": "flex flex-col justify-between bg-white border border-slate-200 rounded-lg p-5",
+      "value": "text-3xl font-bold text-slate-900 mt-2",
+      "label": "text-sm font-medium text-slate-500",
+      "trend_up": "text-emerald-600 text-xs font-medium flex items-center mt-2",
+      "trend_down": "text-red-600 text-xs font-medium flex items-center mt-2"
+    },
+    "forms_and_drawers": {
+      "drawer_overlay": "fixed inset-0 bg-slate-900/50 backdrop-blur-sm",
+      "drawer_panel": "fixed inset-y-0 right-0 w-full max-w-md md:max-w-xl bg-white shadow-2xl flex flex-col",
+      "input": "flex h-10 w-full rounded-md border border-slate-300 bg-transparent px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition-all",
+      "label": "block text-sm font-medium text-slate-700 mb-1.5"
+    },
+    "buttons": {
+      "primary": "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 bg-slate-900 text-white hover:bg-slate-800 h-10 px-4 py-2",
+      "secondary": "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 border border-slate-200 bg-white hover:bg-slate-100 hover:text-slate-900 h-10 px-4 py-2",
+      "danger": "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 bg-red-600 text-white hover:bg-red-700 h-10 px-4 py-2"
+    },
+    "badges": {
+      "base": "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+    },
+    "kanban": {
+      "board": "flex gap-6 overflow-x-auto pb-4",
+      "column": "flex flex-col gap-3 min-w-[320px] bg-slate-100/50 rounded-lg p-3",
+      "card": "bg-white p-4 rounded-md shadow-sm border border-slate-200 cursor-grab active:cursor-grabbing hover:border-slate-300"
+    },
+    "ai_report_card": {
+      "container": "bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-xl p-6 shadow-lg",
+      "header": "text-lg font-semibold flex items-center gap-2 mb-4 text-slate-100",
+      "content": "text-sm text-slate-300 leading-relaxed"
+    }
+  },
+  "media": {
+    "logo_url": "https://customer-assets.emergentagent.com/job_ops-command-center-87/artifacts/fkrzr67n_4446800E-690F-4C11-82C8-015EFBEC0CAD.png",
+    "favicon": "Same as logo_url",
+    "placeholders": {
+      "avatar": "Generated initials (e.g., 'JD') with soft background colors"
+    }
+  },
+  "icons": {
+    "library": "lucide-react",
+    "rules": "Use stroke-width 2 for body icons, 1.5 for large display icons. Keep colors aligned with context (e.g., text-slate-500 for neutral, text-emerald-500 for success)."
+  },
+  "motion": {
+    "transitions": "transition-all duration-200 ease-in-out",
+    "drawer": "transform transition-transform duration-300 ease-in-out",
+    "hover_lift": "hover:-translate-y-0.5"
+  },
+  "accessibility_and_testing": {
+    "focus_rings": "focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-900",
+    "data_testid_rules": "All interactive and key informational elements MUST include a data-testid attribute in kebab-case, role-based format (e.g., data-testid='sidebar-po-module-link', data-testid='create-task-submit-button')."
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the defined color palette; do not introduce unauthorized gradients or bright neon colors.",
+    "Implement the 18 modules inside a scalable, collapsible sidebar with the deep navy background.",
+    "Ensure the Data Table components support scrolling on mobile and have sticky headers on desktop.",
+    "Apply 'data-testid' to ALL buttons, links, inputs, and major containers for testing purposes.",
+    "For the UI, use plain React (no TypeScript) with .js/.jsx extensions as requested.",
+    "Forms for modules like Purchase Orders and Tasks must open in a right-aligned side drawer (forms_and_drawers styles).",
+    "Install and use 'lucide-react' for all iconography."
+  ]
+}
