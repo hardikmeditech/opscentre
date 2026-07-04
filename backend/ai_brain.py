@@ -131,7 +131,7 @@ async def generate_weekly_report(db) -> dict:
         # Non-streaming for simple buffered report
         resp = await chat.send_message(user_msg)
         full_text = resp if isinstance(resp, str) else str(resp)
-    except Exception as e:
+    except Exception:
         logger.exception("AI weekly report generation failed")
         raise
 

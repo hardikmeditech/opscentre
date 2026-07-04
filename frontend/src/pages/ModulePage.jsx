@@ -22,6 +22,7 @@ import { Plus, Search, Download, Pencil, Trash2, History, X } from "lucide-react
 import { toast } from "sonner";
 import { STATUS_BADGE, formatCurrency, formatNumber } from "@/lib/constants";
 import FileUploader from "@/components/FileUploader";
+import CsvImportButton from "@/components/CsvImportButton";
 
 export default function ModulePage() {
   const { moduleKey } = useParams();
@@ -150,6 +151,7 @@ export default function ModulePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <CsvImportButton moduleKey={moduleKey} onImported={reload} />
           <Button variant="outline" onClick={exportCsv} data-testid="module-export-button">
             <Download className="h-4 w-4 mr-2" /> Export CSV
           </Button>

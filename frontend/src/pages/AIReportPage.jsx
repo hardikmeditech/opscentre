@@ -58,17 +58,40 @@ export default function AIReportPage() {
   const generate = async () => {
     setGenerating(true);
     try {
-      const { data } = await api.post("/ai/weekly-report", null, { timeout: 180000 });
-      setCurrent({ ...data, generated_by: "you" });
-      toast.success("AI report generated");
-      loadHistory();
-    } catch (e) {
-      const msg = e?.response?.data?.detail || e.message;
-      if (e?.code === "ECONNABORTED" || `${msg}`.includes("502")) {
-        toast.error("Report is taking longer than usual. Please try again or reload — the backend may still complete it.", { duration: 8000 });
-      } else {
-        toast.error(msg || "Generation failed");
+      // Kick off background job
+      const { data: kick } = await api.post("/ai/report/generate");
+      const jobId = kick.job_id;
+      toast.message("Analyzing 18 modules... this takes 30-90s.", { duration: 3000 });
+
+      // Poll every 3 seconds, up to 3 minutes
+      const started = Date.now();
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        await new Promise((r) => setTimeout(r, 3000));
+        try {
+          const { data: status } = await api.get(`/ai/report/status/${jobId}`);
+          if (status.status === "done") {
+            setCurrent({ ...status.result, generated_by: "you" });
+            toast.success("AI report ready");
+            loadHistory();
+            break;
+          }
+          if (status.status === "failed") {
+            toast.error("Report generation failed: " + (status.error || "unknown"));
+            break;
+          }
+          if (Date.now() - started > 3 * 60 * 1000) {
+            toast.error("Report is taking longer than expected. Check back in a minute — it will appear in Recent Reports.");
+            loadHistory();
+            break;
+          }
+        } catch (pollErr) {
+          // Transient — keep polling
+          if (Date.now() - started > 3 * 60 * 1000) break;
+        }
       }
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || e.message || "Generation failed");
     } finally {
       setGenerating(false);
     }

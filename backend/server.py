@@ -13,7 +13,7 @@ import logging
 from datetime import datetime, timezone, timedelta
 from typing import Optional, List, Any, Dict
 
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, UploadFile, File, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, UploadFile, File, Query, BackgroundTasks
 from fastapi.responses import StreamingResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -31,6 +31,11 @@ import jwt as pyjwt
 from modules_schema import MODULES, ROLES, ROLE_LABELS, ROLE_ACCESS, has_module_access, get_modules_for_role
 from storage_utils import init_storage, put_object, get_object
 from ai_brain import generate_weekly_report
+from ai_jobs import create_job as ai_create_job, run_job as ai_run_job, get_job as ai_get_job
+from notifications import provider_status, send_email_sendgrid, send_whatsapp_text
+from alerts_dispatch import dispatch_daily_digest, collect_alerts
+from scheduler import start_scheduler, stop_scheduler, next_run
+from csv_utils import build_template_csv, parse_csv_upload
 
 # -- Logging
 logging.basicConfig(level=logging.INFO,
@@ -675,6 +680,110 @@ async def activity_log(user=Depends(require_admin), limit: int = 100):
     return {"activity": out}
 
 
+# =============== AI BRAIN (async background job) =================
+@api.post("/ai/report/generate")
+async def ai_report_generate_async(background: BackgroundTasks, user=Depends(require_admin)):
+    job_id = await ai_create_job(db, user)
+    background.add_task(ai_run_job, db, job_id, user["email"])
+    return {"job_id": job_id, "status": "queued"}
+
+
+@api.get("/ai/report/status/{job_id}")
+async def ai_report_status(job_id: str, user=Depends(require_admin)):
+    job = await ai_get_job(db, job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return job
+
+
+# =============== CSV IMPORT / TEMPLATE =================
+@api.get("/modules/{module_key}/template")
+async def csv_template(module_key: str, user=Depends(get_current_user)):
+    _check_module_access(module_key, user)
+    csv_text = build_template_csv(module_key)
+    return StreamingResponse(
+        iter([csv_text]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{module_key}-template.csv"'},
+    )
+
+
+@api.post("/modules/{module_key}/import")
+async def csv_import(module_key: str, file: UploadFile = File(...), user=Depends(get_current_user)):
+    _check_module_access(module_key, user)
+    data = await file.read()
+    parsed = parse_csv_upload(module_key, data)
+    if not parsed["records"]:
+        return {
+            "inserted": 0,
+            "skipped": parsed["skipped"],
+            "errors": parsed["errors"],
+        }
+    now = now_iso()
+    docs = [
+        {
+            "data": r,
+            "created_at": now,
+            "created_by": user["email"],
+            "created_by_name": user.get("name"),
+            "updated_at": now,
+            "updated_by": user["email"],
+            "imported_via_csv": True,
+        }
+        for r in parsed["records"]
+    ]
+    res = await _coll(module_key).insert_many(docs)
+    for oid in res.inserted_ids:
+        await _log("create", module_key, str(oid), user)
+    return {
+        "inserted": len(res.inserted_ids),
+        "skipped": parsed["skipped"],
+        "errors": parsed["errors"],
+    }
+
+
+# =============== NOTIFICATIONS (WhatsApp / Email) =================
+@api.get("/notifications/status")
+async def notif_status(user=Depends(require_admin)):
+    st = provider_status()
+    st["next_digest_run"] = next_run()
+    return st
+
+
+@api.post("/notifications/test")
+async def notif_test(payload: dict, user=Depends(require_admin)):
+    """Body: {channel: 'email'|'whatsapp', to: '...', message?: '...'}"""
+    channel = payload.get("channel")
+    to = payload.get("to")
+    msg = payload.get("message") or "Test message from HARDIK MEDITECH OPS CONTROL."
+    if not channel or not to:
+        raise HTTPException(status_code=400, detail="channel and to are required")
+    if channel == "email":
+        r = send_email_sendgrid(to, "Test alert from HARDIK MEDITECH", f"<p>{msg}</p>", msg)
+    elif channel == "whatsapp":
+        r = send_whatsapp_text(to, msg)
+    else:
+        raise HTTPException(status_code=400, detail="channel must be 'email' or 'whatsapp'")
+    return r
+
+
+@api.post("/notifications/trigger-digest")
+async def notif_trigger_digest(background: BackgroundTasks, user=Depends(require_admin)):
+    """Manually trigger the daily digest (also runs nightly via scheduler)."""
+    background.add_task(dispatch_daily_digest, db)
+    return {"ok": True, "info": "Digest dispatch queued"}
+
+
+@api.get("/notifications/log")
+async def notif_log(user=Depends(require_admin), limit: int = 20):
+    cur = db.notification_log.find({}).sort("generated_at", -1).limit(min(limit, 100))
+    out = []
+    async for r in cur:
+        r["_id"] = str(r["_id"])
+        out.append(r)
+    return {"log": out}
+
+
 # Include router
 app.include_router(api)
 
@@ -853,6 +962,7 @@ async def on_startup():
     await db.files.create_index("id", unique=True)
     await db.activity_log.create_index([("module_key", 1), ("record_id", 1)])
     await db.activity_log.create_index("at")
+    await db.ai_jobs.create_index("job_id", unique=True)
 
     try:
         init_storage()
@@ -863,7 +973,17 @@ async def on_startup():
     await seed_initial_data()
     await seed_demo_data()
 
+    # Start nightly digest scheduler
+    try:
+        start_scheduler(db)
+    except Exception as e:
+        logger.warning(f"Scheduler failed to start: {e}")
+
 
 @app.on_event("shutdown")
 async def on_shutdown():
+    try:
+        stop_scheduler()
+    except Exception:
+        pass
     client.close()

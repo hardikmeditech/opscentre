@@ -1,0 +1,49 @@
+{
+  "summary": "End-to-end verification of the 4 new features (Notifications digest, CSV Import/Template, PWA + Field Expense, async AI Report job). All 18 new-feature backend tests PASS (100%), and 41/43 overall (2 pre-existing Cloudflare 502 failures on legacy endpoints, unchanged from iteration_1). Frontend flows verified: Notifications page, Field Expense (mobile + desktop viewports), CSV Import on Purchase Orders module, and async AI Report polling all work end-to-end.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/dashboard/alerts + /api/ai/weekly-report (legacy synchronous)", "issue": "Pre-existing Cloudflare 502 (60s edge timeout) on the OLD synchronous weekly-report endpoint. Failures are unchanged from iteration_1 and are already mitigated by the NEW async /api/ai/report/generate + /api/ai/report/status pattern which works end-to-end in ~70s. Consider deprecating /api/ai/weekly-report."},
+      {"endpoint": "/api/modules/{key}/records (list)", "issue": "The list_records response does not expose the imported_via_csv flag (stored in Mongo but stripped by the serializer). Minor — clients cannot show a 'imported' badge without adding this field to the projection."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard", "issues": ["Recharts ResponsiveContainer warnings 'width(-1) and height(-1)' still logged on initial mount — carried over from iteration_1, non-blocking but should be fixed by adding min-height to chart wrappers."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_new_features.py",
+    "/app/backend/tests/test_hm_ops_backend.py",
+    "/app/test_reports/pytest/pytest_new_features.xml",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional / carry-over) Add min-height (e.g., h-64) to the chart wrappers in DashboardPage.jsx to eliminate ResponsiveContainer width(-1)/height(-1) warnings on initial mount.",
+    "(Optional) Expose `imported_via_csv` in list_records serializer if you want to show an 'Imported' badge on records in the UI.",
+    "(Optional) Deprecate the synchronous POST /api/ai/weekly-report endpoint now that the async /api/ai/report/generate + status polling flow is in place and verified — the sync endpoint continues to 502 through Cloudflare."
+  ],
+  "critical_code_review_comments": [
+    "server.py is now 990 lines — recommend splitting into routers (auth, users, modules, dashboard, ai, notifications, csv) per iteration_1 guidance.",
+    "APScheduler start_scheduler is called at app startup but there is no explicit shutdown hook wiring (stop_scheduler exists but not registered with @app.on_event('shutdown')). Not user-facing, but shutdowns will leave the scheduler thread hanging.",
+    "notifications.send_email_sendgrid / send_whatsapp_text are synchronous (blocking) — inside async endpoints they are fine because they run via BackgroundTasks, but calling them from a running event loop directly could stall. Consider run_in_threadpool wrappers if ever called inline.",
+    "csv_utils.parse_csv_upload: the hint-row detection is heuristic — a real user row where the first field happens to contain '|' or 'YYYY' would be silently skipped. Consider marking the hint row explicitly (e.g., prefix with '#' or a dedicated 'HINT' column).",
+    "ai_jobs.get_job returns None for a missing job which server.py correctly maps to 404 — good. However, no expiry/cleanup for old ai_jobs docs; over months this collection will grow unbounded.",
+    "FieldExpensePage submits attachments as raw file metadata array without validating on the backend that the attachment id belongs to this user — low risk (attachments collection has no per-user ACL either), but worth noting."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_new_features.py"
+  ],
+  "success_rate": {
+    "backend": "100% for new features (18/18). Overall 41/43 (95%) with 2 pre-existing Cloudflare 502 failures on legacy sync endpoints.",
+    "frontend": "100% on all 4 new-feature flows (Notifications, Field Expense mobile+desktop, CSV Import, async AI Report polling)."
+  },
+  "test_credentials": "admin@hardikmeditech.com / Admin@123 (admin); sales@hardikmeditech.com / Test@123. Auto-seeded on backend startup.",
+  "seed_data_creation": "Notification dispatch-log entries created during trigger-digest tests (auto-persisted in db.notification_log). No additional persistent test data (all imported CSV rows cleaned up).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All 4 new features are functional and confirmed via 18 pytest cases + Playwright UI flows. Feature-level notes: (1) Notifications: providers correctly report 'Not configured' — expected until SENDGRID/WHATSAPP env vars are populated. Digest still logs (total_alerts=4 from demo seed) with individual results marked ok:false info:not_configured. (2) CSV import accepts both label ('Expense Category') and key ('category') headers. (3) Async AI job: /api/ai/report/generate returns queued -> running -> done in ~70s, no Cloudflare 502s. Frontend polling in AIReportPage.jsx works. (4) PWA: manifest, service-worker, index meta all present and served. Sidebar link to /field/expense (data-testid=sidebar-field-expense-link) works; page loads on both mobile (390x844) and desktop (1920x1080) viewports with camera capture=environment attribute set correctly. Legacy 502 issues on /api/ai/weekly-report and (occasionally) /api/dashboard/alerts remain from iteration_1 — main agent should deprecate the sync AI endpoint since the async replacement is now proven.",
+  "rca_of_the_issue": "N/A for new features — all pass. The 2 remaining test failures are Cloudflare edge 502s on legacy synchronous endpoints (documented in iteration_1). Root cause: Cloudflare enforces ~60s response budget; the old /api/ai/weekly-report needs ~70s. Mitigation is already implemented as the new async job pattern; the legacy endpoint just needs to be removed or wrapped."
+}

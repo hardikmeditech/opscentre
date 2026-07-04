@@ -9,6 +9,8 @@ import ModulePage from "@/pages/ModulePage";
 import StaffPage from "@/pages/StaffPage";
 import AIReportPage from "@/pages/AIReportPage";
 import ActivityLogPage from "@/pages/ActivityLogPage";
+import FieldExpensePage from "@/pages/FieldExpensePage";
+import NotificationsPage from "@/pages/NotificationsPage";
 import { Toaster } from "@/components/ui/sonner";
 import { Loader2 } from "lucide-react";
 
@@ -81,6 +83,18 @@ function App() {
             path="/activity"
             element={
               <Protected><AdminOnly><AppLayout><ActivityLogPage /></AppLayout></AdminOnly></Protected>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <Protected><AdminOnly><AppLayout><NotificationsPage /></AppLayout></AdminOnly></Protected>
+            }
+          />
+          <Route
+            path="/field/expense"
+            element={
+              <Protected><FieldExpensePage /></Protected>
             }
           />
           <Route path="*" element={<Navigate to="/" replace />} />

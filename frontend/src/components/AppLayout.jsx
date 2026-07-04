@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import api from "@/lib/api";
 import * as Icons from "lucide-react";
-import { Menu, X, LogOut, Shield, Sparkles, LayoutDashboard, Users, ChevronDown, Search, Bell } from "lucide-react";
+import { Menu, X, LogOut, Shield, Sparkles, LayoutDashboard, Users, ChevronDown, Search, Bell, Radio, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -123,6 +123,30 @@ export default function AppLayout({ children }) {
                 <Users className="h-4 w-4" /> Staff Directory
               </NavLink>
             )}
+            {isAdmin && (
+              <NavLink
+                to="/notifications"
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${
+                    isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
+                  }`
+                }
+                data-testid="sidebar-notifications-link"
+              >
+                <Radio className="h-4 w-4 text-emerald-400" /> Notifications
+              </NavLink>
+            )}
+            <NavLink
+              to="/field/expense"
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${
+                  isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
+                }`
+              }
+              data-testid="sidebar-field-expense-link"
+            >
+              <Camera className="h-4 w-4 text-blue-300" /> Field Expense (Mobile)
+            </NavLink>
             {isAdmin && (
               <NavLink
                 to="/activity"

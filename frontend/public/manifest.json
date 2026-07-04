@@ -1,0 +1,36 @@
+{
+  "name": "HARDIK MEDITECH OPS CONTROL",
+  "short_name": "HM OPS",
+  "description": "Internal operations dashboard for HARDIK MEDITECH — purchase orders, tenders, production, sales and field expense tracking.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "https://customer-assets.emergentagent.com/job_ops-command-center-87/artifacts/fkrzr67n_4446800E-690F-4C11-82C8-015EFBEC0CAD.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://customer-assets.emergentagent.com/job_ops-command-center-87/artifacts/fkrzr67n_4446800E-690F-4C11-82C8-015EFBEC0CAD.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Capture Expense",
+      "url": "/field/expense",
+      "description": "Quickly log a field visit expense with camera"
+    },
+    {
+      "name": "Dashboard",
+      "url": "/",
+      "description": "Owner console"
+    }
+  ]
+}
