@@ -641,22 +641,18 @@ async def dashboard_alerts(user=Depends(get_current_user)):
     return {"alerts": alerts[:50]}
 
 
-# =============== AI BRAIN =================
-@api.post("/ai/weekly-report")
-async def ai_weekly_report(user=Depends(require_admin)):
-    try:
-        result = await generate_weekly_report(db)
-        # Save report
-        await db.ai_reports.insert_one({
-            "report_markdown": result["report_markdown"],
-            "snapshot_summary": result["snapshot_summary"],
-            "generated_at": result["generated_at"],
-            "generated_by": user["email"],
-        })
-        return result
-    except Exception as e:
-        logger.exception("AI report generation failed")
-        raise HTTPException(status_code=500, detail=f"AI report failed: {e}")
+# =============== AI BRAIN (legacy synchronous — deprecated, kept for backward compat) =================
+@api.post("/ai/weekly-report", deprecated=True)
+async def ai_weekly_report_sync(background: BackgroundTasks, user=Depends(require_admin)):
+    """DEPRECATED: use POST /api/ai/report/generate + GET /api/ai/report/status/{job_id} instead.
+
+    This endpoint returns a job_id immediately so callers don't hit the Cloudflare
+    60-second edge timeout on the actual LLM call.
+    """
+    job_id = await ai_create_job(db, user)
+    background.add_task(ai_run_job, db, job_id, user["email"])
+    return {"job_id": job_id, "status": "queued", "deprecated": True,
+            "hint": "Use /api/ai/report/generate + /api/ai/report/status/{job_id}"}
 
 
 @api.get("/ai/reports")
