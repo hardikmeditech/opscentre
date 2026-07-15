@@ -14,17 +14,19 @@ async def collect_alerts(db) -> dict:
     in_7 = (datetime.now(timezone.utc) + timedelta(days=7)).date().isoformat()
     in_30 = (datetime.now(timezone.utc) + timedelta(days=30)).date().isoformat()
 
-    result = {"cert_expired": [], "cert_expiring": [], "delayed_pos": [], "tender_closing": []}
+    result = {"cert_expired": [], "cert_expiring": [], "delayed_pos": [], "tender_closing": [], "pbg_expiring": []}
 
     async for c in db["mod_certificates"].find({}):
         d = c.get("data", {})
         exp = d.get("expiry_date")
         if not exp:
             continue
+        name = d.get("certificate_name") or d.get("product_name") or "Certificate"
+        applies = d.get("applies_to_products") or ""
         if exp < today_iso:
-            result["cert_expired"].append({"product": d.get("product_name"), "expiry": exp, "record_id": str(c["_id"])})
+            result["cert_expired"].append({"certificate_name": name, "applies_to": applies, "expiry": exp, "record_id": str(c["_id"])})
         elif exp <= in_30:
-            result["cert_expiring"].append({"product": d.get("product_name"), "expiry": exp, "record_id": str(c["_id"])})
+            result["cert_expiring"].append({"certificate_name": name, "applies_to": applies, "expiry": exp, "record_id": str(c["_id"])})
 
     async for c in db["mod_purchase_orders"].find({"data.status": "Delayed"}).limit(50):
         d = c.get("data", {})
@@ -35,6 +37,18 @@ async def collect_alerts(db) -> dict:
             "responsible_person": d.get("responsible_person"),
             "record_id": str(c["_id"]),
         })
+
+    # PBG expiring in 30 days
+    async for c in db["mod_purchase_orders"].find({}).limit(500):
+        d = c.get("data", {})
+        pbg = d.get("pbg_expiry_date")
+        if pbg and pbg <= in_30:
+            result["pbg_expiring"].append({
+                "po_number": d.get("po_number"),
+                "buyer": d.get("buyer_name"),
+                "pbg_expiry": pbg,
+                "record_id": str(c["_id"]),
+            })
 
     async for c in db["mod_tenders_published"].find({}).limit(200):
         d = c.get("data", {})
@@ -67,8 +81,9 @@ def render_digest_html(alerts: dict) -> str:
     <div style="font-size:13px;opacity:0.75;margin-top:6px">{datetime.now(timezone.utc).strftime('%A, %d %B %Y')} · {total} items need attention</div>
   </div>
   <div style="background:white;padding:24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 8px 8px">
-    {section('Certificates Expired', alerts['cert_expired'], lambda i: f"<b>{i['product']}</b> — expired on {i['expiry']}")}
-    {section('Certificates Expiring (30 days)', alerts['cert_expiring'], lambda i: f"<b>{i['product']}</b> — expires {i['expiry']}")}
+    {section('Certificates Expired', alerts['cert_expired'], lambda i: f"<b>{i['certificate_name']}</b> — expired on {i['expiry']}" + (f" · applies to: {i['applies_to'][:80]}" if i.get('applies_to') else ""))}
+    {section('Certificates Expiring (30 days)', alerts['cert_expiring'], lambda i: f"<b>{i['certificate_name']}</b> — expires {i['expiry']}" + (f" · applies to: {i['applies_to'][:80]}" if i.get('applies_to') else ""))}
+    {section('PBG Expiring (30 days)', alerts.get('pbg_expiring', []), lambda i: f"<b>{i['po_number']}</b> — PBG expires {i['pbg_expiry']} · {i.get('buyer','')}")}
     {section('Delayed Purchase Orders', alerts['delayed_pos'], lambda i: f"<b>{i['po_number']}</b> — {i.get('product','')} · {i.get('buyer','')} · owner: {i.get('responsible_person','—')}")}
     {section('Tenders Closing (7 days)', alerts['tender_closing'], lambda i: f"<b>{i['title']}</b> ({i.get('tender_id','')}) — closes {i['closing_date']} · assignee: {i.get('assigned_to','—')}")}
     {'<p style="color:#10b981;margin-top:20px">✓ All clear — no critical alerts today.</p>' if total == 0 else ''}
@@ -92,12 +107,17 @@ def render_digest_whatsapp(alerts: dict) -> str:
     if alerts["cert_expired"]:
         lines.append(f"🔴 *Certificates Expired ({len(alerts['cert_expired'])})*")
         for i in alerts["cert_expired"][:5]:
-            lines.append(f"• {i['product']} — {i['expiry']}")
+            lines.append(f"• {i['certificate_name']} — {i['expiry']}")
         lines.append("")
     if alerts["cert_expiring"]:
         lines.append(f"🟡 *Certificates Expiring in 30d ({len(alerts['cert_expiring'])})*")
         for i in alerts["cert_expiring"][:5]:
-            lines.append(f"• {i['product']} — {i['expiry']}")
+            lines.append(f"• {i['certificate_name']} — {i['expiry']}")
+        lines.append("")
+    if alerts.get("pbg_expiring"):
+        lines.append(f"🏦 *PBG Expiring in 30d ({len(alerts['pbg_expiring'])})*")
+        for i in alerts["pbg_expiring"][:5]:
+            lines.append(f"• {i['po_number']} — PBG expiry {i['pbg_expiry']}")
         lines.append("")
     if alerts["delayed_pos"]:
         lines.append(f"⏰ *Delayed POs ({len(alerts['delayed_pos'])})*")

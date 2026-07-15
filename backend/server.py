@@ -531,12 +531,18 @@ async def dashboard_kpis(user=Depends(get_current_user)):
     tender_open = await _coll("tenders_published").count_documents({"data.status": {"$in": ["Reviewing", "Will Bid"]}})
     tender_bid = await _coll("tender_bidding").count_documents({"data.status": "Awaiting"})
 
-    # Cert expiry
+    # cert expiry
     cert_docs = await _coll("certificates").find({}, {"_id": 0, "data": 1}).to_list(500)
     cert_expired = sum(1 for c in cert_docs if (c.get("data", {}).get("expiry_date") or "") and c["data"]["expiry_date"] < today_iso)
     cert_30 = sum(1 for c in cert_docs if today_iso <= (c.get("data", {}).get("expiry_date") or "z") <= in_30)
     cert_60 = sum(1 for c in cert_docs if in_30 < (c.get("data", {}).get("expiry_date") or "z") <= in_60)
     cert_90 = sum(1 for c in cert_docs if in_60 < (c.get("data", {}).get("expiry_date") or "z") <= in_90)
+
+    # PBG expiry buckets (from POs)
+    po_docs_all = await _coll("purchase_orders").find({}, {"_id": 0, "data": 1}).to_list(500)
+    pbg_expired = sum(1 for p in po_docs_all if (p.get("data", {}).get("pbg_expiry_date") or "") and p["data"]["pbg_expiry_date"] < today_iso)
+    pbg_30 = sum(1 for p in po_docs_all if today_iso <= (p.get("data", {}).get("pbg_expiry_date") or "z") <= in_30)
+    pbg_60 = sum(1 for p in po_docs_all if in_30 < (p.get("data", {}).get("pbg_expiry_date") or "z") <= in_60)
 
     # Tasks
     task_total = await _coll("tasks").count_documents({})
@@ -582,6 +588,7 @@ async def dashboard_kpis(user=Depends(get_current_user)):
         "sales_pipeline": {"value": pipeline_value, "by_stage": by_stage},
         "tenders": {"open": tender_open, "bidding": tender_bid},
         "certificates": {"expired": cert_expired, "in_30d": cert_30, "in_60d": cert_60, "in_90d": cert_90},
+        "pbg": {"expired": pbg_expired, "in_30d": pbg_30, "in_60d": pbg_60},
         "tasks": {"total": task_total, "pending": task_pending, "delayed": task_delayed},
         "tasks_by_person": [{"person": p, "count": c} for p, c in top_pending],
         "departments": [{"department": d, "count": c} for d, c in dept_stats],
@@ -602,12 +609,30 @@ async def dashboard_alerts(user=Depends(get_current_user)):
         if exp and exp <= in_30:
             severity = "danger" if exp < today_iso else "warning"
             label = "Expired" if exp < today_iso else "Expiring Soon"
+            name = d.get("certificate_name") or d.get("product_name") or "N/A"
+            applies = d.get("applies_to_products") or ""
             alerts.append({
                 "type": "certificate",
                 "severity": severity,
-                "title": f"Certificate {label}: {d.get('product_name', 'N/A')}",
-                "subtitle": f"Expiry: {exp}",
+                "title": f"Certificate {label}: {name}",
+                "subtitle": f"Expiry: {exp}" + (f" · {applies[:60]}" if applies else ""),
                 "module": "certificates",
+                "record_id": str(c["_id"]),
+            })
+
+    # PBG expiring within 30 days (on purchase orders)
+    async for c in _coll("purchase_orders").find({}):
+        d = c.get("data", {})
+        pbg = d.get("pbg_expiry_date")
+        if pbg and pbg <= in_30:
+            severity = "danger" if pbg < today_iso else "warning"
+            label = "Expired" if pbg < today_iso else "Expiring Soon"
+            alerts.append({
+                "type": "pbg",
+                "severity": severity,
+                "title": f"PBG {label}: {d.get('po_number', 'N/A')}",
+                "subtitle": f"Expiry: {pbg} · {d.get('buyer_name', '')}",
+                "module": "purchase_orders",
                 "record_id": str(c["_id"]),
             })
 
@@ -847,15 +872,22 @@ async def seed_demo_data():
             {"po_number": "PO/2026/001", "po_date": today.isoformat(), "department": "AIIMS Delhi", "state": "Delhi",
              "buyer_name": "Dr. Mehta", "product_name": "Patient Monitor X200", "model_no": "X200",
              "quantity": 25, "contract_value": 1875000, "delivery_timeline": "30 days",
-             "responsible_person": "Sales Team", "status": "In Progress", "remarks": "Top priority order."},
+             "responsible_person": "Sales Team", "status": "In Progress", "remarks": "Top priority order.",
+             "agreement_ps_within_21d": "Yes",
+             "pbg_expiry_date": (today + timedelta(days=180)).isoformat(),
+             "pbg_pickup_reminder": (today + timedelta(days=150)).isoformat()},
             {"po_number": "PO/2026/002", "po_date": today.isoformat(), "department": "PGI Chandigarh", "state": "Punjab",
              "buyer_name": "Mr. Verma", "product_name": "ECG Machine Pro", "model_no": "ECG-Pro",
              "quantity": 10, "contract_value": 580000, "delivery_timeline": "45 days",
-             "responsible_person": "Dispatch", "status": "Delayed", "remarks": "Awaiting raw material."},
+             "responsible_person": "Dispatch", "status": "Delayed", "remarks": "Awaiting raw material.",
+             "agreement_ps_within_21d": "Pending",
+             "pbg_expiry_date": (today + timedelta(days=18)).isoformat(),
+             "pbg_pickup_reminder": (today + timedelta(days=5)).isoformat()},
             {"po_number": "PO/2026/003", "po_date": today.isoformat(), "department": "Army Medical Corps", "state": "Maharashtra",
              "buyer_name": "Col. Singh", "product_name": "Defibrillator HM-D1", "model_no": "HM-D1",
              "quantity": 50, "contract_value": 3250000, "delivery_timeline": "60 days",
-             "responsible_person": "Sales Team", "status": "New", "remarks": "Defence sector."},
+             "responsible_person": "Sales Team", "status": "New", "remarks": "Defence sector.",
+             "agreement_ps_within_21d": "Not Applicable"},
         ],
         "tasks": [
             {"task_id": "T-1001", "task_title": "Prepare technical bid for AIIMS tender",
@@ -880,16 +912,38 @@ async def seed_demo_data():
              "amount": 32000, "payment_mode": "Bank Transfer", "paid_by": "Accounts", "status": "Pending"},
         ],
         "certificates": [
-            {"product_name": "Patient Monitor X200", "model_no": "X200", "required_certs": "CDSCO, BIS",
-             "available_certs": "CDSCO, BIS", "expiry_date": (today + timedelta(days=22)).isoformat(),
-             "issuing_authority": "CDSCO India", "renewal_reminder": (today + timedelta(days=14)).isoformat(),
-             "remarks": "Renew before site visit."},
-            {"product_name": "ECG Machine Pro", "model_no": "ECG-Pro", "required_certs": "CDSCO",
-             "available_certs": "CDSCO", "expiry_date": (today + timedelta(days=75)).isoformat(),
-             "issuing_authority": "CDSCO India", "remarks": ""},
-            {"product_name": "Defibrillator HM-D1", "model_no": "HM-D1", "required_certs": "CDSCO, DGQA",
-             "available_certs": "CDSCO", "expiry_date": (today - timedelta(days=5)).isoformat(),
-             "issuing_authority": "CDSCO India", "remarks": "EXPIRED — urgent renewal needed."},
+            {"certificate_name": "ISO 13485", "certificate_number": "IS/13485/2024/0091",
+             "applies_to_products": "Patient Monitor X200, ECG Machine Pro",
+             "issue_date": (today - timedelta(days=340)).isoformat(),
+             "expiry_date": (today + timedelta(days=22)).isoformat(),
+             "issuing_authority": "TUV India",
+             "renewal_reminder": (today + timedelta(days=14)).isoformat(),
+             "status": "Renewal In Progress",
+             "remarks": "Renew before AIIMS site visit."},
+            {"certificate_name": "CE",
+             "certificate_number": "CE-MDR-2024/551",
+             "applies_to_products": "ECG Machine Pro (ECG-Pro)",
+             "issue_date": (today - timedelta(days=290)).isoformat(),
+             "expiry_date": (today + timedelta(days=75)).isoformat(),
+             "issuing_authority": "Notified Body TUV SUD",
+             "status": "Active",
+             "remarks": ""},
+            {"certificate_name": "CDSCO",
+             "certificate_number": "CDSCO/MD/2023/1108",
+             "applies_to_products": "Defibrillator HM-D1",
+             "issue_date": (today - timedelta(days=740)).isoformat(),
+             "expiry_date": (today - timedelta(days=5)).isoformat(),
+             "issuing_authority": "CDSCO India",
+             "status": "Expired",
+             "remarks": "EXPIRED — urgent renewal needed for defence tender."},
+            {"certificate_name": "ISO 9001",
+             "certificate_number": "IS/9001/2024/0033",
+             "applies_to_products": "All Products (Company-wide QMS)",
+             "issue_date": (today - timedelta(days=180)).isoformat(),
+             "expiry_date": (today + timedelta(days=185)).isoformat(),
+             "issuing_authority": "BSI India",
+             "status": "Active",
+             "remarks": ""},
         ],
         "tenders_published": [
             {"tender_id": "GeM/2026/T-481", "department": "AIIMS Patna", "state": "Bihar",

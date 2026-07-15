@@ -1,0 +1,45 @@
+{
+  "summary": "Iteration 3 — Verified all 9 module schema changes from Recommendations.pdf across backend and frontend. 20/20 new schema tests + 18/18 regression (iteration 2) tests all PASS (100%). Frontend confirms: Certificate drawer shows 17 options, PO drawer shows PBG fields, Expenses drawer has 10 new categories + Approved By, Tender bidding/quoted-prices drawers show all new fields. Dashboard certificate-card renders both Certificate Expiry (4 buckets) and PBG (Bank Guarantee) Expiry (3 buckets) blocks, and the alerts feed shows the seeded 'PBG Expiring Soon: PO/2026/002' alert. CRUD verified: create certificate/PO with new fields → persists → visible via GET. CSV template & import for certificates works with new headers. Notifications digest logs the pbg_expiring section (>=1 entry from seed). AI async report still completes with sections 1-9 present.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard", "issues": ["Recharts ResponsiveContainer 'width(-1) and height(-1)' console warnings still logged on initial mount (~8 warnings). Carried over from iteration 1/2 — non-blocking but noisy. Fix by wrapping chart containers with an explicit min-height (e.g., h-64) instead of style={{height: 260}} on the parent while ResponsiveContainer measures."]},
+      {"screen": "Module New Record drawers (Certificates, Purchase Orders, etc.)", "issues": ["Date inputs (Issue Date, Expiry Date, Renewal Reminder, PBG Expiry Date, PBG Pickup Reminder) use the browser-native date picker (mm/dd/yyyy) instead of the shadcn Calendar/Popover component. UX inconsistency — consider swapping to the project's shadcn <Calendar> for a uniform look and better i18n."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_pdf_recommendations.py",
+    "/app/backend/tests/test_new_features.py",
+    "/app/test_reports/pytest/pytest_iteration_3.xml"
+  ],
+  "action_items": [
+    "(Optional design) Replace browser-native date inputs with shadcn Calendar in module drawers.",
+    "(Optional / carry-over) Add explicit min-height to chart wrappers in DashboardPage.jsx to eliminate Recharts width(-1)/height(-1) warnings.",
+    "(Optional) Consider splitting /app/backend/server.py (>1000 lines) into routers (auth, users, modules, dashboard, ai, notifications, csv)."
+  ],
+  "critical_code_review_comments": [
+    "server.py has grown past 1000 lines — splitting into routers per iteration 1/2 recommendation is still pending.",
+    "Certificate collection lost its unique index or dedupe check on (certificate_name, certificate_number) — duplicates possible on repeated CSV imports. Consider a compound unique index or 'upsert' logic in csv_import for certificate_number.",
+    "In modules_schema.py, modules_meta['certificates']['title_field'] is 'certificate_name' but the field is a select — the record 'title' displayed in lists will just be the certificate abbreviation (e.g., 'CE'), losing product context. Consider showing 'certificate_name — certificate_number' in list title.",
+    "Dashboard alerts endpoint iterates full purchase_orders + tenders + certificates collections with no server-side filtering (find({})) — fine for demo (<1000 rows) but should be indexed on data.pbg_expiry_date / data.expiry_date / data.closing_date once data volume grows.",
+    "seed_demo_data checks only 'purchase_orders' collection for >0 to decide seeding — because certificate schema changed, existing DBs already seeded with old certificates were NOT auto-refreshed. Iteration 3 relied on manual purge. Consider a schema version check or explicit re-seed of the certificates collection on schema change."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_pdf_recommendations.py"
+  ],
+  "success_rate": {
+    "backend": "100% (20/20 new schema tests + 18/18 iteration-2 regression tests)",
+    "frontend": "100% on all 9 module drawer verifications + Dashboard PBG block + alerts feed"
+  },
+  "test_credentials": "admin@hardikmeditech.com / Admin@123 (auto-seeded)",
+  "seed_data_creation": "None persistent — all TEST_-prefixed rows (certificates, purchase_orders, expenses) cleaned up after each test. Digest test appended one row to db.notification_log (expected).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All 9 module schema updates (per Recommendations.pdf) are validated end-to-end: (1) /api/meta/modules returns the correct fields, labels, types, and options for every module — see test_pdf_recommendations.py class-by-class. (2) Certificate module is now certificate-wise (17 select options for certificate_name); legacy product_name/model_no/required_certs/available_certs removed. (3) PBG data flows through KPIs (dashboard.kpis['pbg'] with expired/in_30d/in_60d), alerts feed (type='pbg'), daily digest (alerts.pbg_expiring), and the frontend certificate-card widget (data-testid='certificate-card') which renders both Certificate Expiry (4 buckets) and PBG Expiry (3 buckets). (4) CSV template + import updated for certificates with new headers. (5) AI async report still completes with sections 1-9. Regression: iteration-2 features (notifications, csv template/import for expenses/POs, async AI, PWA) all still pass. WhatsApp/SendGrid env vars remain empty — providers correctly report 'not_configured'. Legacy /api/ai/weekly-report is now a deprecated shim returning the async job_id (safe). No blockers.",
+  "rca_of_the_issue": "N/A — all requested tests pass."
+}

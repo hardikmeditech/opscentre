@@ -51,14 +51,15 @@ async def gather_snapshot(db):
         exp = d.get("expiry_date")
         if not exp:
             continue
+        name = d.get("certificate_name") or d.get("product_name") or "Certificate"
         if exp < today_iso:
-            expired.append({"product": d.get("product_name"), "expiry": exp})
+            expired.append({"certificate": name, "expiry": exp})
         elif exp <= in_30_days:
-            expiring_30.append({"product": d.get("product_name"), "expiry": exp})
+            expiring_30.append({"certificate": name, "expiry": exp})
         elif exp <= in_60_days:
-            expiring_60.append({"product": d.get("product_name"), "expiry": exp})
+            expiring_60.append({"certificate": name, "expiry": exp})
         elif exp <= in_90_days:
-            expiring_90.append({"product": d.get("product_name"), "expiry": exp})
+            expiring_90.append({"certificate": name, "expiry": exp})
     snapshot["certificate_alerts"] = {
         "expired": expired,
         "expiring_30d": expiring_30,

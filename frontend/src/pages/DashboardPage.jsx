@@ -141,24 +141,47 @@ export default function DashboardPage() {
           <CardContent className="p-5">
             <div className="flex items-center gap-2 mb-3">
               <ShieldCheck className="h-4 w-4 text-blue-600" />
-              <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold">Certificate Expiry</div>
+              <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold">Certificates & PBG</div>
             </div>
-            <div className="space-y-3 mt-4">
-              {[
-                { l: "Already Expired", v: kpis.certificates.expired, c: "bg-red-500" },
-                { l: "Within 30 days", v: kpis.certificates.in_30d, c: "bg-amber-500" },
-                { l: "Within 60 days", v: kpis.certificates.in_60d, c: "bg-yellow-400" },
-                { l: "Within 90 days", v: kpis.certificates.in_90d, c: "bg-emerald-500" },
-              ].map((b) => (
-                <div key={b.l} className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full ${b.c}`} />
-                    <span className="text-sm text-slate-700">{b.l}</span>
+            <div className="mt-4">
+              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Certificate Expiry</div>
+              <div className="space-y-2">
+                {[
+                  { l: "Already Expired", v: kpis.certificates.expired, c: "bg-red-500" },
+                  { l: "Within 30 days", v: kpis.certificates.in_30d, c: "bg-amber-500" },
+                  { l: "Within 60 days", v: kpis.certificates.in_60d, c: "bg-yellow-400" },
+                  { l: "Within 90 days", v: kpis.certificates.in_90d, c: "bg-emerald-500" },
+                ].map((b) => (
+                  <div key={b.l} className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className={`h-2 w-2 rounded-full ${b.c}`} />
+                      <span className="text-sm text-slate-700">{b.l}</span>
+                    </div>
+                    <span className="text-sm font-bold text-slate-900">{b.v}</span>
                   </div>
-                  <span className="text-sm font-bold text-slate-900">{b.v}</span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
+            {kpis.pbg && (
+              <div className="mt-4 pt-4 border-t border-slate-100">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-2">PBG (Bank Guarantee) Expiry</div>
+                <div className="space-y-2">
+                  {[
+                    { l: "Already Expired", v: kpis.pbg.expired, c: "bg-red-500" },
+                    { l: "Within 30 days", v: kpis.pbg.in_30d, c: "bg-amber-500" },
+                    { l: "Within 60 days", v: kpis.pbg.in_60d, c: "bg-yellow-400" },
+                  ].map((b) => (
+                    <div key={b.l} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className={`h-2 w-2 rounded-full ${b.c}`} />
+                        <span className="text-sm text-slate-700">{b.l}</span>
+                      </div>
+                      <span className="text-sm font-bold text-slate-900">{b.v}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <Link to="/m/certificates" className="block mt-4 text-xs font-semibold text-blue-600 hover:text-blue-700">
               View certificate registry →
             </Link>
