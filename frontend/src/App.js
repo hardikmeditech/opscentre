@@ -11,6 +11,7 @@ import AIReportPage from "@/pages/AIReportPage";
 import ActivityLogPage from "@/pages/ActivityLogPage";
 import FieldExpensePage from "@/pages/FieldExpensePage";
 import NotificationsPage from "@/pages/NotificationsPage";
+import PbgLedgerPage from "@/pages/PbgLedgerPage";
 import { Toaster } from "@/components/ui/sonner";
 import { Loader2 } from "lucide-react";
 
@@ -89,6 +90,12 @@ function App() {
             path="/notifications"
             element={
               <Protected><AdminOnly><AppLayout><NotificationsPage /></AppLayout></AdminOnly></Protected>
+            }
+          />
+          <Route
+            path="/pbg-ledger"
+            element={
+              <Protected><AppLayout><PbgLedgerPage /></AppLayout></Protected>
             }
           />
           <Route

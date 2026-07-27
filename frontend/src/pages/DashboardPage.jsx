@@ -15,6 +15,7 @@ import {
 } from "recharts";
 import { formatCurrency, formatNumber, STATUS_BADGE } from "@/lib/constants";
 import { useAuth } from "@/lib/auth";
+import ApprovalQueueWidget from "@/components/ApprovalQueueWidget";
 
 const KPI = ({ label, value, sub, icon: Icon, accent = "slate", testid }) => (
   <Card className="border-slate-200 hover:shadow-md transition-shadow" data-testid={testid}>
@@ -235,6 +236,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <ApprovalQueueWidget />
         <Card className="border-slate-200" data-testid="task-person-card">
           <CardContent className="p-5">
             <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-1">Pending Tasks</div>

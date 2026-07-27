@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import api from "@/lib/api";
 import * as Icons from "lucide-react";
-import { Menu, X, LogOut, Shield, Sparkles, LayoutDashboard, Users, ChevronDown, Search, Bell, Radio, Camera } from "lucide-react";
+import { Menu, X, LogOut, Shield, Sparkles, LayoutDashboard, Users, ChevronDown, Search, Bell, Radio, Camera, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -146,6 +146,17 @@ export default function AppLayout({ children }) {
               data-testid="sidebar-field-expense-link"
             >
               <Camera className="h-4 w-4 text-blue-300" /> Field Expense (Mobile)
+            </NavLink>
+            <NavLink
+              to="/pbg-ledger"
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${
+                  isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800/60 hover:text-white"
+                }`
+              }
+              data-testid="sidebar-pbg-ledger-link"
+            >
+              <Landmark className="h-4 w-4 text-amber-300" /> PBG Ledger
             </NavLink>
             {isAdmin && (
               <NavLink

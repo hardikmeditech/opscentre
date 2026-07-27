@@ -805,6 +805,191 @@ async def notif_log(user=Depends(require_admin), limit: int = 20):
     return {"log": out}
 
 
+# =============== PBG RECOVERY LEDGER =================
+@api.get("/dashboard/pbg-ledger")
+async def pbg_ledger(user=Depends(get_current_user)):
+    """Return every PO with a PBG expiry date, sorted by days-to-expiry (asc).
+
+    Frozen capital = contract_value * pbg_percent_default (10%) as a hint,
+    though the field is a rough estimate; owners will refine per-record.
+    """
+    today = datetime.now(timezone.utc).date()
+    rows = []
+    total_frozen = 0.0
+    total_value = 0.0
+    async for c in _coll("purchase_orders").find({}):
+        d = c.get("data", {})
+        pbg = d.get("pbg_expiry_date")
+        if not pbg:
+            continue
+        try:
+            exp_date = datetime.fromisoformat(pbg).date()
+            days_left = (exp_date - today).days
+        except Exception:
+            days_left = None
+        try:
+            cv = float(d.get("contract_value") or 0)
+        except Exception:
+            cv = 0.0
+        # PBG is typically ~10% of contract value in Indian govt tenders
+        frozen = round(cv * 0.10)
+        total_frozen += frozen
+        total_value += cv
+        # Bucket
+        if days_left is None:
+            bucket = "unknown"
+        elif days_left < 0:
+            bucket = "expired"
+        elif days_left <= 30:
+            bucket = "30d"
+        elif days_left <= 60:
+            bucket = "60d"
+        elif days_left <= 90:
+            bucket = "90d"
+        else:
+            bucket = "later"
+        rows.append({
+            "id": str(c["_id"]),
+            "po_number": d.get("po_number"),
+            "buyer_name": d.get("buyer_name"),
+            "department": d.get("department"),
+            "product_name": d.get("product_name"),
+            "contract_value": cv,
+            "estimated_frozen_capital": frozen,
+            "pbg_expiry_date": pbg,
+            "pbg_pickup_reminder": d.get("pbg_pickup_reminder"),
+            "days_to_expiry": days_left,
+            "bucket": bucket,
+            "status": d.get("status"),
+            "responsible_person": d.get("responsible_person"),
+            "agreement_ps_within_21d": d.get("agreement_ps_within_21d"),
+        })
+    rows.sort(key=lambda r: (r["days_to_expiry"] is None, r["days_to_expiry"] if r["days_to_expiry"] is not None else 999999))
+    buckets = {"expired": 0, "30d": 0, "60d": 0, "90d": 0, "later": 0}
+    for r in rows:
+        buckets[r["bucket"] if r["bucket"] in buckets else "later"] += 1
+    return {
+        "rows": rows,
+        "count": len(rows),
+        "total_contract_value": total_value,
+        "total_estimated_frozen_capital": total_frozen,
+        "buckets": buckets,
+    }
+
+
+# =============== APPROVAL QUEUE =================
+APPROVAL_MODULES = {
+    "expenses": {"label": "Monthly Expenses", "amount_field": "amount"},
+    "engineer_expense": {"label": "Field Engineer Expense", "amount_field": "total"},
+    "samples": {"label": "Samples Received", "amount_field": None},
+    "rnd": {"label": "R&D Projects", "amount_field": None},
+    "procurement_quotations": {"label": "Procurement Quotations", "amount_field": "quoted_price"},
+}
+
+
+@api.get("/dashboard/approval-queue")
+async def approval_queue(user=Depends(get_current_user), limit_per_module: int = 20):
+    """Return pending-approval records grouped by module."""
+    result = {"groups": [], "total_pending": 0, "total_amount_pending": 0.0}
+    for mkey, meta in APPROVAL_MODULES.items():
+        cur = _coll(mkey).find({"data.status": "Pending"}).sort("created_at", -1).limit(limit_per_module)
+        items = []
+        amount_sum = 0.0
+        async for c in cur:
+            d = c.get("data", {})
+            amt = None
+            if meta["amount_field"]:
+                try:
+                    amt = float(d.get(meta["amount_field"]) or 0)
+                    amount_sum += amt
+                except Exception:
+                    amt = None
+            items.append({
+                "id": str(c["_id"]),
+                "title": _approval_title(mkey, d),
+                "subtitle": _approval_subtitle(mkey, d),
+                "amount": amt,
+                "created_at": c.get("created_at"),
+                "created_by_name": c.get("created_by_name") or c.get("created_by"),
+                "data": d,
+            })
+        total_count = await _coll(mkey).count_documents({"data.status": "Pending"})
+        result["groups"].append({
+            "module_key": mkey,
+            "label": meta["label"],
+            "count": total_count,
+            "amount_pending": amount_sum,
+            "items": items,
+        })
+        result["total_pending"] += total_count
+        result["total_amount_pending"] += amount_sum
+    return result
+
+
+def _approval_title(mkey: str, d: dict) -> str:
+    if mkey == "expenses":
+        return f"{d.get('category', 'Expense')} — {d.get('vendor_person', '')}"
+    if mkey == "engineer_expense":
+        return f"{d.get('person_name', 'Field Visit')} · {d.get('visit_location', '')}"
+    if mkey == "samples":
+        return d.get("sample_name") or "Sample"
+    if mkey == "rnd":
+        return d.get("project_name") or "R&D Project"
+    if mkey == "procurement_quotations":
+        return f"{d.get('product_material', '')} · {d.get('vendor_name', '')}"
+    return "Item"
+
+
+def _approval_subtitle(mkey: str, d: dict) -> str:
+    if mkey == "expenses":
+        return f"{d.get('month', '')} · Paid by {d.get('paid_by', '—')}"
+    if mkey == "engineer_expense":
+        return f"{d.get('date', '')} · {d.get('customer_department', '')}"
+    if mkey == "samples":
+        return f"From {d.get('supplier_name', '—')} · Received {d.get('date_received', '')}"
+    if mkey == "rnd":
+        return f"Stage: {d.get('current_stage', '—')} · Assigned: {d.get('assigned_person', '—')}"
+    if mkey == "procurement_quotations":
+        return f"{d.get('date', '')} · Warranty {d.get('warranty', '—')}"
+    return ""
+
+
+@api.post("/modules/{module_key}/records/{record_id}/decision")
+async def module_approve_reject(
+    module_key: str,
+    record_id: str,
+    payload: dict,
+    user=Depends(require_admin),
+):
+    """Body: {decision: 'Approved'|'Rejected', note?: '...'}"""
+    if module_key not in APPROVAL_MODULES:
+        raise HTTPException(status_code=400, detail="Module does not support approval workflow")
+    decision = payload.get("decision")
+    if decision not in ("Approved", "Rejected"):
+        raise HTTPException(status_code=400, detail="decision must be 'Approved' or 'Rejected'")
+    try:
+        oid = ObjectId(record_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid record id")
+    existing = await _coll(module_key).find_one({"_id": oid})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Not found")
+    new_data = {**existing.get("data", {})}
+    new_data["status"] = decision
+    if module_key == "expenses" or module_key == "engineer_expense":
+        new_data["approved_by"] = user.get("name") or user.get("email")
+    if payload.get("note"):
+        prev_remarks = new_data.get("remarks") or ""
+        new_data["remarks"] = f"{prev_remarks}\n[{decision} by {user.get('name')}]: {payload['note']}".strip()
+    await _coll(module_key).update_one(
+        {"_id": oid},
+        {"$set": {"data": new_data, "updated_at": now_iso(), "updated_by": user["email"]}},
+    )
+    await _log(f"decision:{decision.lower()}", module_key, record_id, user,
+               before=existing.get("data"), after=new_data)
+    return {"ok": True, "status": decision}
+
+
 # Include router
 app.include_router(api)
 
