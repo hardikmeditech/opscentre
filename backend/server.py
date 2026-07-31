@@ -32,10 +32,11 @@ from modules_schema import MODULES, ROLES, ROLE_LABELS, ROLE_ACCESS, has_module_
 from storage_utils import init_storage, put_object, get_object
 from ai_brain import generate_weekly_report
 from ai_jobs import create_job as ai_create_job, run_job as ai_run_job, get_job as ai_get_job
-from notifications import provider_status, send_email_sendgrid, send_whatsapp_text
+from notifications import provider_status, send_email_sendgrid, send_whatsapp_text, send_sms
 from alerts_dispatch import dispatch_daily_digest, collect_alerts
-from scheduler import start_scheduler, stop_scheduler, next_run
+from scheduler import start_scheduler, stop_scheduler, next_run, next_urgent_run
 from csv_utils import build_template_csv, parse_csv_upload
+from urgent_alerts import scan_and_dispatch as urgent_scan_and_dispatch
 
 # -- Logging
 logging.basicConfig(level=logging.INFO,
@@ -768,12 +769,13 @@ async def csv_import(module_key: str, file: UploadFile = File(...), user=Depends
 async def notif_status(user=Depends(require_admin)):
     st = provider_status()
     st["next_digest_run"] = next_run()
+    st["next_urgent_scan"] = next_urgent_run()
     return st
 
 
 @api.post("/notifications/test")
 async def notif_test(payload: dict, user=Depends(require_admin)):
-    """Body: {channel: 'email'|'whatsapp', to: '...', message?: '...'}"""
+    """Body: {channel: 'email'|'sms'|'whatsapp', to: '...', message?: '...'}"""
     channel = payload.get("channel")
     to = payload.get("to")
     msg = payload.get("message") or "Test message from HARDIK MEDITECH OPS CONTROL."
@@ -781,18 +783,35 @@ async def notif_test(payload: dict, user=Depends(require_admin)):
         raise HTTPException(status_code=400, detail="channel and to are required")
     if channel == "email":
         r = send_email_sendgrid(to, "Test alert from HARDIK MEDITECH", f"<p>{msg}</p>", msg)
+    elif channel == "sms":
+        r = send_sms(to, msg)
     elif channel == "whatsapp":
         r = send_whatsapp_text(to, msg)
     else:
-        raise HTTPException(status_code=400, detail="channel must be 'email' or 'whatsapp'")
+        raise HTTPException(status_code=400, detail="channel must be 'email', 'sms', or 'whatsapp'")
     return r
 
 
 @api.post("/notifications/trigger-digest")
 async def notif_trigger_digest(background: BackgroundTasks, user=Depends(require_admin)):
-    """Manually trigger the daily digest (also runs nightly via scheduler)."""
     background.add_task(dispatch_daily_digest, db)
     return {"ok": True, "info": "Digest dispatch queued"}
+
+
+@api.post("/notifications/trigger-urgent-scan")
+async def notif_trigger_urgent(background: BackgroundTasks, user=Depends(require_admin)):
+    background.add_task(urgent_scan_and_dispatch, db)
+    return {"ok": True, "info": "Urgent scan queued"}
+
+
+@api.get("/notifications/urgent-log")
+async def urgent_log(user=Depends(require_admin), limit: int = 20):
+    cur = db.urgent_alerts_log.find({}).sort("sent_at", -1).limit(min(limit, 100))
+    out = []
+    async for r in cur:
+        r["_id"] = str(r["_id"])
+        out.append(r)
+    return {"log": out}
 
 
 @api.get("/notifications/log")
@@ -1006,21 +1025,31 @@ app.add_middleware(
 # =============== Startup =================
 async def seed_initial_data():
     # Admin
-    admin_email = os.environ.get("ADMIN_EMAIL", "admin@hardikmeditech.com").lower()
+    admin_email = os.environ.get("ADMIN_EMAIL", "hardik.makker@gmail.com").lower()
     admin_password = os.environ.get("ADMIN_PASSWORD", "Admin@123")
     existing = await db.users.find_one({"email": admin_email})
     if not existing:
-        await db.users.insert_one({
-            "email": admin_email,
-            "password_hash": hash_password(admin_password),
-            "name": "Owner / Admin",
-            "role": "admin",
-            "designation": "Owner",
-            "department": "Management",
-            "active": True,
-            "created_at": now_iso(),
-        })
-        logger.info(f"Seeded admin: {admin_email}")
+        # Check if the old placeholder admin exists; if yes, migrate it
+        legacy = await db.users.find_one({"email": "admin@hardikmeditech.com"})
+        if legacy:
+            await db.users.update_one(
+                {"_id": legacy["_id"]},
+                {"$set": {"email": admin_email, "name": "Hardik Makker",
+                          "password_hash": hash_password(admin_password)}},
+            )
+            logger.info(f"Migrated admin: admin@hardikmeditech.com → {admin_email}")
+        else:
+            await db.users.insert_one({
+                "email": admin_email,
+                "password_hash": hash_password(admin_password),
+                "name": "Hardik Makker",
+                "role": "admin",
+                "designation": "Owner",
+                "department": "Management",
+                "active": True,
+                "created_at": now_iso(),
+            })
+            logger.info(f"Seeded admin: {admin_email}")
     else:
         if not verify_password(admin_password, existing.get("password_hash", "")):
             await db.users.update_one({"email": admin_email}, {"$set": {"password_hash": hash_password(admin_password)}})
@@ -1198,6 +1227,7 @@ async def on_startup():
     await db.activity_log.create_index([("module_key", 1), ("record_id", 1)])
     await db.activity_log.create_index("at")
     await db.ai_jobs.create_index("job_id", unique=True)
+    await db.urgent_alerts_sent.create_index("key", unique=True)
 
     try:
         init_storage()

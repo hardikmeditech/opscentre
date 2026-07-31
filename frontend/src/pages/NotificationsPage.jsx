@@ -8,17 +8,18 @@ import { Badge } from "@/components/ui/badge";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Mail, MessageCircle, Play, CheckCircle2, XCircle, Clock, Send } from "lucide-react";
+import { Mail, MessageCircle, Play, CheckCircle2, XCircle, Clock, Send, MessageSquare, Radar } from "lucide-react";
 import { toast } from "sonner";
 
 export default function NotificationsPage() {
   const [status, setStatus] = useState(null);
   const [log, setLog] = useState([]);
-  const [channel, setChannel] = useState("whatsapp");
+  const [channel, setChannel] = useState("sms");
   const [to, setTo] = useState("");
   const [msg, setMsg] = useState("Test alert from HARDIK MEDITECH OPS CONTROL.");
   const [sending, setSending] = useState(false);
   const [triggering, setTriggering] = useState(false);
+  const [triggeringUrgent, setTriggeringUrgent] = useState(false);
 
   const load = () => {
     api.get("/notifications/status").then((r) => setStatus(r.data)).catch(() => {});
@@ -53,6 +54,19 @@ export default function NotificationsPage() {
     }
   };
 
+  const triggerUrgent = async () => {
+    setTriggeringUrgent(true);
+    try {
+      await api.post("/notifications/trigger-urgent-scan");
+      toast.success("Urgent scan queued — critical items will be pushed via SMS/WhatsApp");
+      setTimeout(load, 3000);
+    } catch (e) {
+      toast.error("Trigger failed");
+    } finally {
+      setTriggeringUrgent(false);
+    }
+  };
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-5" data-testid="notifications-page">
       <div>
@@ -62,37 +76,58 @@ export default function NotificationsPage() {
       </div>
 
       {/* Provider status */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <ProviderCard
           icon={Mail}
           name="Email (SendGrid)"
           configured={status?.email?.configured}
-          detail={status?.email?.sender || "Add SENDGRID_API_KEY + SENDGRID_SENDER to backend .env"}
+          detail={status?.email?.sender || "Add SENDGRID_API_KEY + SENDGRID_SENDER"}
+        />
+        <ProviderCard
+          icon={MessageSquare}
+          name="SMS (Twilio)"
+          configured={status?.sms?.configured}
+          detail={status?.sms?.from ? `From: ${status.sms.from}` : "Add TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_SMS_FROM"}
         />
         <ProviderCard
           icon={MessageCircle}
-          name="WhatsApp (Meta Cloud)"
+          name="WhatsApp (Twilio)"
           configured={status?.whatsapp?.configured}
-          detail={status?.whatsapp?.phone_number_id ? `Phone #ID: ${status.whatsapp.phone_number_id}` : "Add WHATSAPP_PHONE_NUMBER_ID + WHATSAPP_ACCESS_TOKEN"}
+          detail={status?.whatsapp?.from ? `From: ${status.whatsapp.from}` : "Add TWILIO_WHATSAPP_FROM (whatsapp:+xxx)"}
         />
         <Card className="border-slate-200" data-testid="scheduler-card">
           <CardContent className="p-5">
             <div className="flex items-center gap-2">
               <Clock className="h-4 w-4 text-slate-600" />
-              <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold">Nightly Digest</div>
+              <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold">Schedules</div>
             </div>
-            <div className="mt-3 text-slate-900 font-semibold">
-              {status?.next_digest_run ? new Date(status.next_digest_run).toLocaleString() : "—"}
+            <div className="mt-3 space-y-2">
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Daily Digest</div>
+                <div className="text-sm font-semibold text-slate-900">{status?.next_digest_run ? new Date(status.next_digest_run).toLocaleString() : "—"}</div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Urgent Scan</div>
+                <div className="text-sm font-semibold text-slate-900">{status?.next_urgent_scan ? new Date(status.next_urgent_scan).toLocaleTimeString() : "—"}</div>
+              </div>
             </div>
-            <div className="text-xs text-slate-500 mt-1">Runs daily at 08:00 IST · Owner + Dept Heads + responsible person</div>
             <Button
               onClick={triggerDigest}
               disabled={triggering}
               variant="outline"
-              className="w-full mt-4"
+              className="w-full mt-3"
               data-testid="trigger-digest-button"
             >
               <Play className="h-4 w-4 mr-2" /> Run Digest Now
+            </Button>
+            <Button
+              onClick={triggerUrgent}
+              disabled={triggeringUrgent}
+              variant="outline"
+              className="w-full mt-2"
+              data-testid="trigger-urgent-button"
+            >
+              <Radar className="h-4 w-4 mr-2" /> Run Urgent Scan Now
             </Button>
           </CardContent>
         </Card>
@@ -109,8 +144,9 @@ export default function NotificationsPage() {
               <Select value={channel} onValueChange={setChannel}>
                 <SelectTrigger className="mt-1" data-testid="test-channel"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                  <SelectItem value="email">Email</SelectItem>
+                  <SelectItem value="sms">SMS (Twilio)</SelectItem>
+                  <SelectItem value="whatsapp">WhatsApp (Twilio)</SelectItem>
+                  <SelectItem value="email">Email (SendGrid)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
