@@ -7,68 +7,63 @@ Internal ERP/Ops platform for HARDIK MEDITECH — 12 roles, 18 modules, owner da
 - Auth: JWT (custom email/password)
 - AI LLM: Claude Sonnet 4.6 via Emergent Universal Key
 - Files: Emergent Object Storage
-- Email: SendGrid (env-gated, disabled until keys provided)
-- WhatsApp: Meta WhatsApp Cloud API (env-gated, disabled until keys provided)
+- Email: SendGrid (env-gated)
+- **SMS + WhatsApp: Twilio** (replaced Meta WhatsApp Cloud API in iteration 5)
 - Alert recipients: Owner + Dept Head + record's responsible_person
-- Cron: nightly digest at 08:00 IST
-- Colors: Deep Navy `#0F172A` + Light Grey/White `#F8FAFC`
+- Digest: nightly @ 08:00 IST · Urgent scan: every 30 min
+- Admin email: `hardik.makker@gmail.com`
 
 ## Architecture
-- Backend: FastAPI + Motor(Mongo) + APScheduler + JWT + Emergent Object Storage + emergentintegrations(Claude Sonnet 4.6) + SendGrid + Meta Graph API
+- Backend: FastAPI + Motor(Mongo) + APScheduler + JWT + Emergent Object Storage + emergentintegrations(Claude Sonnet 4.6) + SendGrid + Twilio (SMS + WhatsApp)
 - Frontend: React 19 + react-router 7 + axios + Recharts + shadcn/UI + Manrope/DM Sans + PWA
-- Generic CRUD `/api/modules/{module_key}/records` drives all 18 modules; schema in `modules_schema.py`
+- Generic CRUD `/api/modules/{module_key}/records` drives all 18 modules
 - Async AI: `POST /api/ai/report/generate` → job_id → poll status
-- Nightly cron: WhatsApp + email digest with owner + dept heads + responsible persons
+- 2 scheduler jobs: `daily-digest` (cron) + `urgent-scan` (interval, dedup via db.urgent_alerts_sent)
 
 ## What's been implemented
 
 ### v1 (2026-06-29) — MVP
-- JWT auth (httpOnly + Bearer), 12 roles, RBAC
-- All 18 modules with CRUD, search, filter, history, CSV export
-- Staff Directory, File uploads → Object Storage
-- Owner Dashboard: 8 KPIs, alerts, cert-expiry buckets, expense trend, pipeline pie, tasks-by-person, dept load
-- AI Weekly Report (Claude Sonnet 4.6) sections 1–9
-- Activity Log, Demo seed
+JWT auth, 12 roles, 18 modules with CRUD, dashboard KPIs, AI Weekly Report, activity log, file uploads.
 
-### v2 (2026-07-04) — 4 pending features
-- Async AI Report job (kills Cloudflare 60s timeout)
-- Bulk CSV Import per module with template
-- Nightly WhatsApp + Email Digest (APScheduler @ 08:00 IST)
-- Mobile-first PWA + Field Expense Capture (camera)
+### v2 (2026-07-04)
+Async AI job, Bulk CSV Import, Nightly digest scheduler, Mobile-first PWA + Field Expense capture.
 
-### v3 (2026-07-15) — Recommendations.pdf (9 module updates)
-- Monthly Expenses: +10 categories +Approved By
-- Certificates: restructured certificate-wise (17 types)
-- Production: +Approval Date, Against Order No., Dept/Party
-- Samples: +Against Tender No.
-- PO Master: +Agreement & PS within 21d, PBG Expiry, PBG Pickup Reminder
-- Supply Sheet: +Receipt Copy, Ack from Dept, Payment Status
-- Tenders Published: +Item Name, Qty/RC, Amendment
-- Tender Bidding: +Short Documents, Any Shortfall, Shortfall Reply
-- Tender Quoted Prices: +HSN Code, Price from OEM, GST Rate
-- PBG data flows through Dashboard widget + alerts + digest
+### v3 (2026-07-15) — Recommendations.pdf
+9 module schema updates (expenses categories +Approved By, certificates certificate-wise, production/samples/PO/supply/tenders new fields). PBG flow through dashboard + alerts + digest.
 
-### v4 (2026-07-27) — Autonomous continuation
-- ✅ **PBG Recovery Ledger** (`/pbg-ledger`) — sortable ledger of all POs by PBG expiry, with Frozen Capital estimate (10% of contract value), time-bucket badges, search, filter, CSV export. Available to all roles.
-- ✅ **Owner Approval Queue widget** on dashboard — pending records across expenses, engineer_expense, samples, R&D, procurement_quotations. Inline approve/reject with optional note. Sets `approved_by` for financial modules. Admin-only decisions.
+### v4 (2026-07-27) — Autonomous
+PBG Recovery Ledger at `/pbg-ledger`, Owner Approval Queue widget on dashboard.
+
+### v5 (2026-07-31) — Twilio Integration
+- ✅ **Replaced Meta WhatsApp with Twilio** (SMS + WhatsApp via unified Twilio Messages API)
+- ✅ **Twilio SMS** channel added (send_sms in notifications.py)
+- ✅ **Twilio WhatsApp** for both free-form text (24h window) and template messages (content_sid)
+- ✅ **Real-time urgent-alerts scanner** — new APScheduler IntervalTrigger every 30 min, dispatches SMS+WhatsApp for: newly expired certs, tenders closing in 24h, POs delayed >7 days, expired PBGs. Dedup via `db.urgent_alerts_sent` (unique index on `key`).
+- ✅ Notification Center UI updated — 3 provider cards, "Run Urgent Scan Now" button, SMS in test-channel dropdown, dual next-run display (digest + urgent scan)
+- ✅ Admin email migrated: `admin@hardikmeditech.com` → `hardik.makker@gmail.com` (on first startup after change, legacy admin record is renamed automatically)
 
 ## Testing
-- Iteration 1–4: all 100% pass
+Iteration 1–5: all 100% pass.
+
+## Environment Variables (add to `/app/backend/.env` when credentials ready)
+```
+SENDGRID_API_KEY=""
+SENDGRID_SENDER=""
+TWILIO_ACCOUNT_SID=""
+TWILIO_AUTH_TOKEN=""
+TWILIO_SMS_FROM="+1XXXXXXXXXX"                # Twilio SMS number
+TWILIO_WHATSAPP_FROM="whatsapp:+14155238886"  # Twilio Sandbox or approved WA number
+TWILIO_WHATSAPP_CONTENT_SID=""                # Optional: HXxxx template SID for outside-24h
+```
 
 ## Backlog (P1)
-- Provide SendGrid + Meta WhatsApp credentials + approved template `hm_daily_digest` for live alerts
-- Deploy to production
+- Paste Twilio credentials → verify SMS + WhatsApp delivery via test-send
+- Register a Twilio Content template (for messages outside 24h WhatsApp window)
+- Deploy to production via Emergent
 
 ## Backlog (P2)
-- Replace native date inputs with shadcn Calendar picker
-- Fix Recharts width(-1)/height(-1) initial-mount warnings
-- Split `server.py` (~1180 lines) into routers/*
-- Compound unique index on certificates (name, number) to prevent CSV import duplicates
-- MongoDB indexes on `data.pbg_expiry_date`, `data.expiry_date`, `data.closing_date`
-- Explicit PBG amount field on POs (currently estimated at 10%)
-- Approval workflow email/WhatsApp notify on approve/reject
-
-## Next tasks
-1. Live-wire notifications (needs user credentials)
-2. Deploy via Emergent one-click
-3. Polish: shadcn Calendar + refine PBG amount field
+- Replace native date inputs with shadcn Calendar
+- Split `server.py` (~1250 lines) into `routers/*`
+- MongoDB partial indexes on `data.pbg_expiry_date`, `data.expiry_date`, `data.closing_date`
+- Custom TTL on `urgent_alerts_sent` (e.g. 30 days) to allow re-notify on truly stale items
+- Owner approval queue: WhatsApp notify on approve/reject

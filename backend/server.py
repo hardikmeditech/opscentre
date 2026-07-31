@@ -1029,7 +1029,6 @@ async def seed_initial_data():
     admin_password = os.environ.get("ADMIN_PASSWORD", "Admin@123")
     existing = await db.users.find_one({"email": admin_email})
     if not existing:
-        # Check if the old placeholder admin exists; if yes, migrate it
         legacy = await db.users.find_one({"email": "admin@hardikmeditech.com"})
         if legacy:
             await db.users.update_one(
@@ -1053,6 +1052,15 @@ async def seed_initial_data():
     else:
         if not verify_password(admin_password, existing.get("password_hash", "")):
             await db.users.update_one({"email": admin_email}, {"$set": {"password_hash": hash_password(admin_password)}})
+
+    # Idempotent healers — always run so prior boots with placeholder name/legacy record self-heal.
+    await db.users.update_one(
+        {"email": admin_email},
+        {"$set": {"name": "Hardik Makker", "role": "admin",
+                  "designation": "Owner", "department": "Management", "active": True}},
+    )
+    if admin_email != "admin@hardikmeditech.com":
+        await db.users.delete_one({"email": "admin@hardikmeditech.com"})
 
     # Test users
     test_users = [
