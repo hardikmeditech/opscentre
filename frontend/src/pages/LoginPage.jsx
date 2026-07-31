@@ -130,7 +130,7 @@ export default function LoginPage() {
 
             <div className="mt-6 p-3 rounded bg-slate-100/70 border border-slate-200">
               <div className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 mb-1">Demo Admin</div>
-              <div className="text-xs text-slate-700 font-mono">admin@hardikmeditech.com / Admin@123</div>
+              <div className="text-xs text-slate-700 font-mono">hardik.makker@gmail.com / Admin@123</div>
             </div>
           </CardContent>
         </Card>
