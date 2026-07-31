@@ -13,7 +13,8 @@ export function AuthProvider({ children }) {
       const { data } = await api.get("/auth/me");
       setUser(data.user);
       setModulesAccess(data.modules_access || []);
-    } catch {
+    } catch (err) {
+      console.warn("Auth me failed", err?.response?.status);
       setUser(null);
       setModulesAccess([]);
       localStorage.removeItem("hm_access_token");
@@ -41,7 +42,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
-    try { await api.post("/auth/logout"); } catch {}
+    try { await api.post("/auth/logout"); } catch (err) { console.warn("Logout call failed", err); }
     localStorage.removeItem("hm_access_token");
     setUser(null);
     setModulesAccess([]);

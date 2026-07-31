@@ -151,7 +151,7 @@ async def meta_modules(user=Depends(get_current_user)):
             "fields": m["fields"],
             "has_access": k in allowed,
         })
-    return {"modules": out, "groups": sorted({m["group"] for m in MODULES.values()})}
+    return {"modules": out, "groups": sorted({mod["group"] for mod in MODULES.values()})}
 
 
 @api.get("/meta/roles")
@@ -592,7 +592,7 @@ async def dashboard_kpis(user=Depends(get_current_user)):
         "pbg": {"expired": pbg_expired, "in_30d": pbg_30, "in_60d": pbg_60},
         "tasks": {"total": task_total, "pending": task_pending, "delayed": task_delayed},
         "tasks_by_person": [{"person": p, "count": c} for p, c in top_pending],
-        "departments": [{"department": d, "count": c} for d, c in dept_stats],
+        "departments": [{"department": dept, "count": cnt} for dept, cnt in dept_stats],
         "expense_trend": exp_trend_arr,
     }
 
@@ -781,6 +781,7 @@ async def notif_test(payload: dict, user=Depends(require_admin)):
     msg = payload.get("message") or "Test message from HARDIK MEDITECH OPS CONTROL."
     if not channel or not to:
         raise HTTPException(status_code=400, detail="channel and to are required")
+    r: dict = {"ok": False, "provider": "unknown", "info": "no_action"}
     if channel == "email":
         r = send_email_sendgrid(to, "Test alert from HARDIK MEDITECH", f"<p>{msg}</p>", msg)
     elif channel == "sms":

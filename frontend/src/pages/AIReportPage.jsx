@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import DOMPurify from "dompurify";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,7 +51,9 @@ export default function AIReportPage() {
       const { data } = await api.get("/ai/reports");
       setHistory(data.reports || []);
       if ((data.reports || []).length > 0) setCurrent(data.reports[0]);
-    } catch {}
+    } catch (err) {
+      console.error("Failed to load AI report history", err);
+    }
   };
 
   useEffect(() => { loadHistory(); }, []);
@@ -142,7 +145,12 @@ export default function AIReportPage() {
                 {current && (
                   <div
                     className="hm-report"
-                    dangerouslySetInnerHTML={{ __html: md2html(current.report_markdown) }}
+                    dangerouslySetInnerHTML={{
+                      __html: DOMPurify.sanitize(md2html(current.report_markdown), {
+                        ALLOWED_TAGS: ["h1", "h2", "h3", "h4", "p", "ul", "ol", "li", "strong", "em", "br", "code", "hr"],
+                        ALLOWED_ATTR: [],
+                      }),
+                    }}
                     data-testid="ai-report-content"
                   />
                 )}
