@@ -42,8 +42,16 @@ PBG Recovery Ledger at `/pbg-ledger`, Owner Approval Queue widget on dashboard.
 - ✅ Notification Center UI updated — 3 provider cards, "Run Urgent Scan Now" button, SMS in test-channel dropdown, dual next-run display (digest + urgent scan)
 - ✅ Admin email migrated: `admin@hardikmeditech.com` → `hardik.makker@gmail.com` (on first startup after change, legacy admin record is renamed automatically)
 
+### v6 (2026-08-17) — Site Access Gate
+- ✅ **Site-wide HTTP Basic Auth gate** (`/app/backend/site_gate.py`) — browser-native password popup shown BEFORE login page loads
+- ✅ FastAPI `SiteGateMiddleware` blocks every `/api/*` request until valid signed cookie or Basic Auth credentials pass
+- ✅ Endpoints: `GET /api/gate/status`, `GET /api/gate/enter?next=`, `POST /api/gate/logout`
+- ✅ HMAC-SHA256 signed cookie `hm_site_gate` (7-day lifetime, HttpOnly, Secure, SameSite=lax)
+- ✅ Frontend `<SiteGate>` root component redirects unauth'd visitors to `/api/gate/enter` for the native popup
+- ✅ Env vars: `SITE_ACCESS_USER` / `SITE_ACCESS_PASSWORD` (auto-disabled if password blank)
+
 ## Testing
-Iteration 1–5: all 100% pass.
+Iteration 1–5: all 100% pass. v6 gate verified via curl matrix (401 without creds, 302+Set-Cookie with creds, cookie survives subsequent /api/* calls, status endpoint reflects state).
 
 ## Environment Variables (add to `/app/backend/.env` when credentials ready)
 ```
@@ -54,6 +62,8 @@ TWILIO_AUTH_TOKEN=""
 TWILIO_SMS_FROM="+1XXXXXXXXXX"                # Twilio SMS number
 TWILIO_WHATSAPP_FROM="whatsapp:+14155238886"  # Twilio Sandbox or approved WA number
 TWILIO_WHATSAPP_CONTENT_SID=""                # Optional: HXxxx template SID for outside-24h
+SITE_ACCESS_USER="hardik"                     # v6 site gate — leave PASSWORD blank to disable gate
+SITE_ACCESS_PASSWORD="Hardik@Meditech2026"
 ```
 
 ## Backlog (P1)

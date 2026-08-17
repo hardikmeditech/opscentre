@@ -37,6 +37,7 @@ from alerts_dispatch import dispatch_daily_digest, collect_alerts
 from scheduler import start_scheduler, stop_scheduler, next_run, next_urgent_run
 from csv_utils import build_template_csv, parse_csv_upload
 from urgent_alerts import scan_and_dispatch as urgent_scan_and_dispatch
+from site_gate import SiteGateMiddleware, router as site_gate_router, gate_enabled
 
 # -- Logging
 logging.basicConfig(level=logging.INFO,
@@ -1010,8 +1011,14 @@ async def module_approve_reject(
     return {"ok": True, "status": decision}
 
 
+# Site-wide access gate (Basic Auth) — mount BEFORE registering the router so it wraps every /api/* call.
+api.include_router(site_gate_router)
+
 # Include router
 app.include_router(api)
+
+# Site gate middleware — added last so it runs FIRST for each request (Starlette wraps outward).
+app.add_middleware(SiteGateMiddleware)
 
 # CORS
 app.add_middleware(
@@ -1021,6 +1028,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+logger.info(f"Site gate enabled: {gate_enabled()}")
 
 
 # =============== Startup =================

@@ -93,7 +93,7 @@ export default function LoginPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@hardikmeditech.com"
+                    placeholder="you@company.com"
                     className="pl-10"
                     required
                     data-testid="login-email-input"
@@ -127,11 +127,6 @@ export default function LoginPage() {
                 Sign In
               </Button>
             </form>
-
-            <div className="mt-6 p-3 rounded bg-slate-100/70 border border-slate-200">
-              <div className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 mb-1">Demo Admin</div>
-              <div className="text-xs text-slate-700 font-mono">hardik.makker@gmail.com / Admin@123</div>
-            </div>
           </CardContent>
         </Card>
       </div>
