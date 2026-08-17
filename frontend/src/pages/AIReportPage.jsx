@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import DOMPurify from "dompurify";
 import api from "@/lib/api";
+import { devError } from "@/lib/logger";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Sparkles, Loader2, RefreshCcw, CalendarClock } from "lucide-react";
@@ -52,7 +53,7 @@ export default function AIReportPage() {
       setHistory(data.reports || []);
       if ((data.reports || []).length > 0) setCurrent(data.reports[0]);
     } catch (err) {
-      console.error("Failed to load AI report history", err);
+      devError("Failed to load AI report history", err);
     }
   };
 

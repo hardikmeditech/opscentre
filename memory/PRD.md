@@ -49,7 +49,8 @@ PBG Recovery Ledger at `/pbg-ledger`, Owner Approval Queue widget on dashboard.
 - ✅ HMAC-SHA256 signed cookie `hm_site_gate` (7-day lifetime, HttpOnly, Secure, SameSite=lax)
 - ✅ Frontend `<SiteGate>` root component redirects unauth'd visitors to `/api/gate/enter` for the native popup
 - ✅ Env vars: `SITE_ACCESS_USER` / `SITE_ACCESS_PASSWORD` (auto-disabled if password blank)
-- ✅ **Code Quality pass**: fixed `dept` shadowing in `dashboard_kpis()`; replaced array-index React keys in DashboardPage alerts + Pie Cell, FileUploader, CsvImportButton with stable IDs; annotated intentional mount-only useEffect/useCallback hooks (SiteGate, DashboardPage, ModulePage, AppLayout×2, auth.jsx) with explanatory comments
+- ✅ **Code Quality pass 1**: fixed `dept` shadowing in `dashboard_kpis()`; replaced array-index React keys in DashboardPage alerts + Pie Cell, FileUploader, CsvImportButton with stable IDs; annotated intentional mount-only useEffect/useCallback hooks (SiteGate, DashboardPage, ModulePage, AppLayout×2, auth.jsx) with explanatory comments
+- ✅ **Code Quality pass 2**: new `/app/frontend/src/lib/logger.js` with `devWarn`/`devError` helpers; replaced all 5 runtime `console.*` calls (api.js, auth.jsx×2, SiteGate.jsx, AIReportPage.jsx) with the guarded helpers so production builds emit zero diagnostic output. False-positives verified & noted: AIReportPage XSS already sanitized via DOMPurify; `urgent_alerts.py:15` uses `is not None` which is the correct Python idiom; hook-deps eslint rule already enabled as `warn` in craco.config.js with zero warnings currently.
 
 ## Testing
 Iteration 1–5: all 100% pass. v6 gate verified via curl matrix (401 without creds, 302+Set-Cookie with creds, cookie survives subsequent /api/* calls, status endpoint reflects state).

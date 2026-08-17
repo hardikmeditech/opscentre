@@ -1,4 +1,5 @@
 import axios from "axios";
+import { devWarn } from "@/lib/logger";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API_BASE = `${BACKEND_URL}/api`;
@@ -29,7 +30,7 @@ api.interceptors.response.use(
         await api.post("/auth/refresh");
         return api(err.config);
       } catch (refreshErr) {
-        console.warn("Token refresh failed", refreshErr?.response?.status);
+        devWarn("Token refresh failed", refreshErr?.response?.status);
       }
     }
     return Promise.reject(err);

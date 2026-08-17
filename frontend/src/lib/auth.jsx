@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import api, { formatApiError } from "@/lib/api";
+import { devWarn } from "@/lib/logger";
 
 const AuthContext = createContext(null);
 
@@ -16,7 +17,7 @@ export function AuthProvider({ children }) {
       setUser(data.user);
       setModulesAccess(data.modules_access || []);
     } catch (err) {
-      console.warn("Auth me failed", err?.response?.status);
+      devWarn("Auth me failed", err?.response?.status);
       setUser(null);
       setModulesAccess([]);
       localStorage.removeItem("hm_access_token");
@@ -44,7 +45,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
-    try { await api.post("/auth/logout"); } catch (err) { console.warn("Logout call failed", err); }
+    try { await api.post("/auth/logout"); } catch (err) { devWarn("Logout call failed", err); }
     localStorage.removeItem("hm_access_token");
     setUser(null);
     setModulesAccess([]);

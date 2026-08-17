@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { Loader2 } from "lucide-react";
+import { devWarn } from "@/lib/logger";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -37,7 +38,7 @@ export default function SiteGate({ children }) {
         );
       } catch (err) {
         // If the status endpoint itself fails we still want the user to see something.
-        console.warn("Site gate status failed", err?.message);
+        devWarn("Site gate status failed", err?.message);
         if (!cancelled) setState({ checking: false, passed: true });
       }
     })();
