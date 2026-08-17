@@ -37,6 +37,8 @@ export default function ModulePage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState([]);
 
+  // Reload on moduleKey change only; `api`/`toast` are stable module imports and
+  // the setters are stable per React contract.
   useEffect(() => {
     setLoading(true);
     Promise.all([api.get("/meta/modules"), api.get(`/modules/${moduleKey}/records?limit=500`)])

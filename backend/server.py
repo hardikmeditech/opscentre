@@ -561,12 +561,13 @@ async def dashboard_kpis(user=Depends(get_current_user)):
             by_person[person] = by_person.get(person, 0) + 1
     top_pending = sorted(by_person.items(), key=lambda x: -x[1])[:8]
 
-    # Department-wise tasks (top 8)
+    # Department-wise tasks (top 8) — use a distinct loop var so the outer scope
+    # never binds `dept`; the list-comprehension below owns that name safely.
     by_dept: Dict[str, int] = {}
     for t in task_docs:
         d = t.get("data", {})
-        dept = d.get("department") or "Unassigned"
-        by_dept[dept] = by_dept.get(dept, 0) + 1
+        dept_name = d.get("department") or "Unassigned"
+        by_dept[dept_name] = by_dept.get(dept_name, 0) + 1
     dept_stats = sorted(by_dept.items(), key=lambda x: -x[1])[:8]
 
     # Last 6 months expense trend

@@ -8,6 +8,8 @@ export function AuthProvider({ children }) {
   const [modulesAccess, setModulesAccess] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // `api` is a stable module import; setters are stable per React contract, so
+  // this callback has no reactive dependencies.
   const fetchMe = useCallback(async () => {
     try {
       const { data } = await api.get("/auth/me");

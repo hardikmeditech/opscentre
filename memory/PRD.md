@@ -42,13 +42,14 @@ PBG Recovery Ledger at `/pbg-ledger`, Owner Approval Queue widget on dashboard.
 - ✅ Notification Center UI updated — 3 provider cards, "Run Urgent Scan Now" button, SMS in test-channel dropdown, dual next-run display (digest + urgent scan)
 - ✅ Admin email migrated: `admin@hardikmeditech.com` → `hardik.makker@gmail.com` (on first startup after change, legacy admin record is renamed automatically)
 
-### v6 (2026-08-17) — Site Access Gate
+### v6 (2026-08-17) — Site Access Gate + Code Quality
 - ✅ **Site-wide HTTP Basic Auth gate** (`/app/backend/site_gate.py`) — browser-native password popup shown BEFORE login page loads
 - ✅ FastAPI `SiteGateMiddleware` blocks every `/api/*` request until valid signed cookie or Basic Auth credentials pass
 - ✅ Endpoints: `GET /api/gate/status`, `GET /api/gate/enter?next=`, `POST /api/gate/logout`
 - ✅ HMAC-SHA256 signed cookie `hm_site_gate` (7-day lifetime, HttpOnly, Secure, SameSite=lax)
 - ✅ Frontend `<SiteGate>` root component redirects unauth'd visitors to `/api/gate/enter` for the native popup
 - ✅ Env vars: `SITE_ACCESS_USER` / `SITE_ACCESS_PASSWORD` (auto-disabled if password blank)
+- ✅ **Code Quality pass**: fixed `dept` shadowing in `dashboard_kpis()`; replaced array-index React keys in DashboardPage alerts + Pie Cell, FileUploader, CsvImportButton with stable IDs; annotated intentional mount-only useEffect/useCallback hooks (SiteGate, DashboardPage, ModulePage, AppLayout×2, auth.jsx) with explanatory comments
 
 ## Testing
 Iteration 1–5: all 100% pass. v6 gate verified via curl matrix (401 without creds, 302+Set-Cookie with creds, cookie survives subsequent /api/* calls, status endpoint reflects state).

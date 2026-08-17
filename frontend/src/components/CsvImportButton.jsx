@@ -127,7 +127,7 @@ export default function CsvImportButton({ moduleKey, onImported }) {
                     </div>
                     <ul className="mt-1 text-xs text-slate-600 max-h-24 overflow-y-auto list-disc list-inside">
                       {result.errors.slice(0, 15).map((e, i) => (
-                        <li key={i}>{e}</li>
+                        <li key={`${i}::${e}`}>{e}</li>
                       ))}
                     </ul>
                   </div>

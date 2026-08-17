@@ -65,7 +65,7 @@ export default function FileUploader({ value = [], onChange }) {
       {value.length > 0 && (
         <div className="mt-2 space-y-1.5">
           {value.map((f, i) => (
-            <div key={i} className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs">
+            <div key={f.id || `${f.filename || "file"}-${i}`} className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs">
               <Paperclip className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" />
               <span className="flex-1 truncate text-slate-700">{f.filename || f.original_filename || f.id}</span>
               <a

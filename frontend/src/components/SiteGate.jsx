@@ -13,6 +13,8 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export default function SiteGate({ children }) {
   const [state, setState] = useState({ checking: true, passed: false });
 
+  // Runs exactly once on mount — the gate check is a one-shot bootstrap probe,
+  // not a reactive effect.
   useEffect(() => {
     let cancelled = false;
     (async () => {

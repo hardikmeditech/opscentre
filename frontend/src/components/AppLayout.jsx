@@ -32,6 +32,8 @@ export default function AppLayout({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // One-shot bootstrap on mount — modules-meta & alert-count don't depend on any
+  // reactive variable in this scope.
   useEffect(() => {
     api.get("/meta/modules").then((r) => {
       setModulesMeta(r.data.modules || []);
@@ -40,6 +42,7 @@ export default function AppLayout({ children }) {
     api.get("/dashboard/alerts").then((r) => setAlertsCount((r.data.alerts || []).length)).catch(() => {});
   }, []);
 
+  // Only reacts to route change — the closed-over `setMobileOpen` is a stable React setter.
   useEffect(() => { setMobileOpen(false); }, [location.pathname]);
 
   const accessibleModules = useMemo(

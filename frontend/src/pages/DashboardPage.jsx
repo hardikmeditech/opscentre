@@ -42,6 +42,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
 
+  // One-shot dashboard fetch on mount; `api` is a stable module import.
   useEffect(() => {
     let mounted = true;
     Promise.all([api.get("/dashboard/kpis"), api.get("/dashboard/alerts")])
@@ -119,7 +120,7 @@ export default function DashboardPage() {
               )}
               {alerts.map((a, idx) => (
                 <Link
-                  key={idx}
+                  key={`${a.module}-${a.record_id}-${a.type}-${idx}`}
                   to={`/m/${a.module}`}
                   className="block p-3 rounded-md border border-slate-200 hover:bg-slate-50 transition-colors"
                   data-testid={`alert-row-${idx}`}
@@ -224,7 +225,9 @@ export default function DashboardPage() {
                     data={stageData.length ? stageData : [{ name: "No data", value: 1 }]}
                     cx="50%" cy="50%" innerRadius={48} outerRadius={80} dataKey="value" paddingAngle={2}
                   >
-                    {stageData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                    {stageData.map((entry, i) => (
+                      <Cell key={entry.name || `stage-${i}`} fill={COLORS[i % COLORS.length]} />
+                    ))}
                   </Pie>
                   <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 12 }} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
